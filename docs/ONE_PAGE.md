@@ -19,14 +19,21 @@ exactly the people who need a comeback path.
   covers a single missed day, and the copy always invites a fresh start.
 - **Friends leaderboard** ranked by current streak, with rank badges and a
   personal badge shelf (First Step → Week Warrior → Consistent Pro → …).
-  Friends shown are labelled sample/demo data.
-- **Points & rewards:** exercises and completed days earn points toward demo
-  rewards (no real coupon codes in this prototype).
+  Guests sync to the server: add friends by username, accept requests, and
+  the board narrows to you + accepted friends. Labelled sample friends are
+  only a fallback when the API is unreachable.
+- **Challenges:** 3/7/14-day consistency duels against a friend, with
+  progress counted server-side from completed workout days.
+- **Points, levels & rewards:** exercises and completed days earn points and
+  XP levels toward demo rewards (no real coupon codes — placeholders only).
 - **Monthly Wrapped:** workout days, active minutes, longest streak, best
-  weekday, a calendar heatmap, and a story-style card to share via the device
-  share sheet / clipboard.
-- **Backend foundation:** Next.js API with a validated `GET /api/health`,
-  Drizzle + Neon PostgreSQL config, and a shared Zod contract package.
+  weekday and month, a calendar heatmap, year-to-date stats, a story-style
+  card, device share-sheet sharing, and a downloadable story PNG.
+- **Backend:** Next.js API (`/api/guests`, `/api/activity`, `/api/friends`,
+  `/api/challenges`, `/api/leaderboard`, `/api/health`) with Zod validation,
+  Drizzle + Neon PostgreSQL, server-side streak computation, and a shared
+  contract package. The app merges server activities back on load
+  (new-device restore) and keeps working locally offline.
 
 ## Main decisions (and why)
 1. **Local-first state** (localStorage) because the brief requires the app to
@@ -46,10 +53,11 @@ exactly the people who need a comeback path.
    mobile-only layout that stays phone-shaped on desktop.
 
 ## Next improvements
-Guest accounts with server-side streak/XP calculation; real friend invites
-and a live leaderboard; "streak at risk" evening reminders; real partner
-coupons delivered server-side; native iOS/Android build; post-workout
-reflection (mood/energy) for personal insights.
+Real push notifications (reminders are in-app banners for now); native
+iOS/Android store build via EAS (Android bundle compiles; no APK/AAB yet);
+public deployment (local-only by choice for this submission);
+post-workout reflection (mood/energy) for personal insights. Coupons remain
+placeholders by design — no real codes are issued.
 
 ## Exercise video credit
 "Tutorials" buttons link to YouTube search results for form guidance

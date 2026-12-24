@@ -112,19 +112,24 @@ When ready:
 Onboarding now also picks a username; the app generates a guest UUID,
 registers it via `POST /api/guests`, and syncs every exercise check-off to
 `POST /api/activity`. The server recomputes streaks from stored activities
-and saved prefs (never trusting client streak/XP), and
-`GET /api/leaderboard` ranks all guests. The mobile app keeps working
-locally when the API is unreachable and falls back to labelled sample
-friends. Migrations have been applied to Neon; the local
-`apps/api/.env.local` supplies `DATABASE_URL` (never committed).
+and saved prefs (never trusting client streak/XP); on load the app merges
+server activities back (new-device restore). `GET /api/leaderboard` ranks
+guests — only you + accepted friends when `guestId` is passed and you have
+friends. Friend requests (`/api/friends`, by username, accept/decline) and
+3/7/14-day consistency challenges (`/api/challenges`, server-counted
+progress) are implemented. The mobile app keeps working locally when the
+API is unreachable and falls back to labelled sample friends. Migrations
+have been applied to Neon; the local `apps/api/.env.local` supplies
+`DATABASE_URL` (never committed).
 
 ## Next steps (planned, not yet built)
 
-Restore server activities on a new device → friend invites/private groups →
-streak reminders → real partner coupons delivered server-side → native app
-build → public deployment. Demo-data boundaries in the prototype: rewards
-unlock demo items only (no real coupon codes), and the Wrapped screen's
-"Load sample activity" button seeds local demo days for testing.
+Real push notifications (reminders are in-app for now) → native store build
+via EAS (Android JS bundle verified with `expo export --platform android`;
+no APK/AAB produced yet) → public deployment. Coupons stay **placeholders
+by design**: rewards unlock labelled demo items only, no real coupon codes
+are issued. The Wrapped screen's "Load sample activity" button seeds local
+demo days for testing.
 
 Submission docs: `docs/ONE_PAGE.md` (user, decisions, next improvements) and
 `docs/AI_NOTES.md` (tools, prompts, and fixes made during the build).
