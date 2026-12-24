@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+dist/
+.next/
+out/
+.env.local
+.env*.local
+*.tsbuildinfo
+next-env.d.ts
+.staging/
+.DS_Store

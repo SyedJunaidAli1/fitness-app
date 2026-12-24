@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "ask-first": {
+      "commit": "e0e18266a702b93e2f32b5dd55d33049b88bef0c",
+      "computedHash": "89c5bddb8c9d191f00353d89042a48fa879511a017b6ab5fbd665c10c8edf63a",
+      "skillPath": "skills/ask-first/SKILL.md",
+      "source": "pingArnab/simple-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
