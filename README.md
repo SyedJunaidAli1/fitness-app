@@ -98,19 +98,33 @@ Expo Web export (886 modules bundled), Next.js production build, live
 
 ## Deployment
 
+Status: **local only for now** (chosen so testing needs no extra accounts).
+When ready:
+
 - **API:** deploy `apps/api` to Vercel (project root directory `apps/api`),
   set `DATABASE_URL` in Vercel env vars.
 - **Mobile web:** run `bunx expo export --platform web` in `apps/mobile` and
-  host the static `dist/` output on any static host / Vercel.
+  host the static `dist/` output on any static host / Vercel, with
+  `EXPO_PUBLIC_API_URL` set to the deployed API origin at build time.
+
+## Server sync (implemented)
+
+Onboarding now also picks a username; the app generates a guest UUID,
+registers it via `POST /api/guests`, and syncs every exercise check-off to
+`POST /api/activity`. The server recomputes streaks from stored activities
+and saved prefs (never trusting client streak/XP), and
+`GET /api/leaderboard` ranks all guests. The mobile app keeps working
+locally when the API is unreachable and falls back to labelled sample
+friends. Migrations have been applied to Neon; the local
+`apps/api/.env.local` supplies `DATABASE_URL` (never committed).
 
 ## Next steps (planned, not yet built)
 
-Guest identity sync (backend users + activities, server-side streak/XP so
-client values are never trusted) → real friends + live leaderboard → streak
-reminders → real partner coupons delivered server-side → native app build.
-Demo-data boundaries in the prototype: leaderboard friends are labelled
-samples, rewards unlock demo items only (no real coupon codes), and the
-Wrapped screen's "Load sample activity" button seeds demo days for testing.
+Restore server activities on a new device → friend invites/private groups →
+streak reminders → real partner coupons delivered server-side → native app
+build → public deployment. Demo-data boundaries in the prototype: rewards
+unlock demo items only (no real coupon codes), and the Wrapped screen's
+"Load sample activity" button seeds local demo days for testing.
 
 Submission docs: `docs/ONE_PAGE.md` (user, decisions, next improvements) and
 `docs/AI_NOTES.md` (tools, prompts, and fixes made during the build).
