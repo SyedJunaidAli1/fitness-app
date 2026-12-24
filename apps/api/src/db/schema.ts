@@ -53,15 +53,90 @@ export const dailyActivities = pgTable(
   ],
 );
 
+export const friendships = pgTable(
+  "friendships",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    requesterId: uuid("requester_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    addresseeId: uuid("addressee_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("pending"), // pending | accepted | declined
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("friendships_pair_idx").on(table.requesterId, table.addresseeId),
+  ],
+);
+
+export const challenges = pgTable("challenges", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  challengerId: uuid("challenger_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  opponentId: uuid("opponent_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  targetDays: integer("target_days").notNull(),
+  startDate: date("start_date", { mode: "string" }).notNull(),
+  status: text("status").notNull().default("pending"), // pending | active | declined
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 export const usersRelations = relations(users, ({ many }) => ({
   activities: many(dailyActivities),
+  sentFriendRequests: many(friendships, { relationName: "requester" }),
+  receivedFriendRequests: many(friendships, { relationName: "addressee" }),
+  sentChallenges: many(challenges, { relationName: "challenger" }),
+  receivedChallenges: many(challenges, { relationName: "opponent" }),
 }));
 
 export const dailyActivitiesRelations = relations(dailyActivities, ({ one }) => ({
   user: one(users, { fields: [dailyActivities.userId], references: [users.id] }),
 }));
 
+export const friendshipsRelations = relations(friendships, ({ one }) => ({
+  requester: one(users, {
+    fields: [friendships.requesterId],
+    references: [users.id],
+    relationName: "requester",
+  }),
+  addressee: one(users, {
+    fields: [friendships.addresseeId],
+    references: [users.id],
+    relationName: "addressee",
+  }),
+}));
+
+export const challengesRelations = relations(challenges, ({ one }) => ({
+  challenger: one(users, {
+    fields: [challenges.challengerId],
+    references: [users.id],
+    relationName: "challenger",
+  }),
+  opponent: one(users, {
+    fields: [challenges.opponentId],
+    references: [users.id],
+    relationName: "opponent",
+  }),
+}));
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type DailyActivity = typeof dailyActivities.$inferSelect;
 export type NewDailyActivity = typeof dailyActivities.$inferInsert;
+export type Friendship = typeof friendships.$inferSelect;
+export type Challenge = typeof challenges.$inferSelect;

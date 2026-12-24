@@ -120,3 +120,64 @@ export const leaderboardResponseSchema = z.object({
 });
 
 export type LeaderboardResponse = z.infer<typeof leaderboardResponseSchema>;
+
+// --- Friends + challenges ---
+
+export const friendRequestSchema = z.object({
+  guestId: z.string().uuid(),
+  username: z.string().trim().min(2).max(24),
+});
+
+export const friendRespondSchema = z.object({
+  guestId: z.string().uuid(),
+  requestId: z.string().uuid(),
+  accept: z.boolean(),
+});
+
+export const friendsResponseSchema = z.object({
+  friends: z.array(z.string()),
+  incoming: z.array(
+    z.object({
+      id: z.string().uuid(),
+      username: z.string(),
+    }),
+  ),
+  outgoing: z.array(z.string()),
+});
+
+export type FriendsResponse = z.infer<typeof friendsResponseSchema>;
+
+export const challengeCreateSchema = z.object({
+  guestId: z.string().uuid(),
+  opponentUsername: z.string().trim().min(2).max(24),
+  title: z.string().trim().min(3).max(60).optional(),
+  targetDays: z.union([z.literal(3), z.literal(7), z.literal(14)]),
+  startDate: dateKeySchema,
+});
+
+export const challengeRespondSchema = z.object({
+  guestId: z.string().uuid(),
+  challengeId: z.string().uuid(),
+  accept: z.boolean(),
+  startDate: dateKeySchema.optional(),
+});
+
+export const challengeSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  targetDays: z.number().int(),
+  startDate: dateKeySchema,
+  status: z.enum(["pending", "active", "declined"]),
+  challenger: z.string(),
+  opponent: z.string(),
+  challengerDays: z.number().int().nonnegative(),
+  opponentDays: z.number().int().nonnegative(),
+});
+
+export type ChallengeEntry = z.infer<typeof challengeSchema>;
+
+export const challengesResponseSchema = z.object({
+  challenges: z.array(challengeSchema),
+});
+
+export type ChallengesResponse = z.infer<typeof challengesResponseSchema>;

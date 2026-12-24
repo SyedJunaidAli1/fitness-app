@@ -15,6 +15,13 @@
       "when": 1798106303097,
       "tag": "0001_tough_whiplash",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798106757341,
+      "tag": "0002_cloudy_scarlet_witch",
+      "breakpoints": true
     }
   ]
 }
