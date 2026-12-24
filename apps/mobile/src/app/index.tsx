@@ -1,54 +1,158 @@
-import { healthResponseSchema } from "@fitness/shared";
+import { Flame, Snowflake } from "lucide-react-native";
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { ExerciseCard } from "../components/ExerciseCard";
+import {
+  Body,
+  Card,
+  COLORS,
+  Eyebrow,
+  LimeButton,
+  Pill,
+  ProgressBar,
+  Screen,
+  Title,
+} from "../components/ui";
+import { plannedExercises, type Level, type Prefs } from "../lib/fitness";
+import {
+  computeStreaks,
+  todayKey,
+  toggleExercise,
+  useStoredState,
+} from "../lib/store";
 
-// Placeholder screen proving the Expo Router + shared-package wiring.
-// Product screens (streaks, exercises, leaderboard) come in later steps.
-const sampleHealth = healthResponseSchema.parse({
-  status: "ok",
-  service: "fitness-api",
-  db: "not-configured",
-  timestamp: new Date().toISOString(),
-});
+const GOALS = ["Build a habit", "Get stronger", "Feel energetic", "Have fun with friends"];
 
 export default function HomeScreen() {
+  const { state, update, loaded } = useStoredState();
+  const [draft, setDraft] = useState<Prefs>({
+    level: 1,
+    minutes: 10,
+    goal: GOALS[0],
+  });
+
+  if (!loaded) {
+    return (
+      <Screen>
+        <Body>Loading your plan…</Body>
+      </Screen>
+    );
+  }
+
+  if (!state.prefs) {
+    return (
+      <Screen>
+        <Eyebrow>START IN ONE MINUTE</Eyebrow>
+        <Title>Your plan, built around you</Title>
+        <Body>Three quick questions. No account, nothing to install.</Body>
+
+        <Card>
+          <Text style={styles.label}>1. Your starting level</Text>
+          <View style={styles.pills}>
+            <Pill title="Beginner" selected={draft.level === 1} onPress={() => setDraft({ ...draft, level: 1 as Level })} />
+            <Pill title="Intermediate" selected={draft.level === 2} onPress={() => setDraft({ ...draft, level: 2 as Level })} />
+          </View>
+        </Card>
+
+        <Card>
+          <Text style={styles.label}>2. Time you have today</Text>
+          <View style={styles.pills}>
+            <Pill title="5 min" selected={draft.minutes === 5} onPress={() => setDraft({ ...draft, minutes: 5 })} />
+            <Pill title="10 min" selected={draft.minutes === 10} onPress={() => setDraft({ ...draft, minutes: 10 })} />
+            <Pill title="20 min" selected={draft.minutes === 20} onPress={() => setDraft({ ...draft, minutes: 20 })} />
+          </View>
+        </Card>
+
+        <Card>
+          <Text style={styles.label}>3. What are you aiming for?</Text>
+          <View style={styles.pills}>
+            {GOALS.map((goal) => (
+              <Pill
+                key={goal}
+                title={goal}
+                selected={draft.goal === goal}
+                onPress={() => setDraft({ ...draft, goal })}
+              />
+            ))}
+          </View>
+        </Card>
+
+        <LimeButton title="Get my plan" onPress={() => update({ ...state, prefs: draft })} />
+        <Body>All exercises use no equipment, so your living room is enough.</Body>
+      </Screen>
+    );
+  }
+
+  const plan = plannedExercises(state.prefs);
+  const doneToday = new Set(state.completions[todayKey()] ?? []);
+  const doneCount = plan.filter((e) => doneToday.has(e.id)).length;
+  const allDone = doneCount === plan.length;
+  const streaks = computeStreaks(state.completedDays);
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.eyebrow}>FITNESS APP</Text>
-      <Text style={styles.title}>One small step today</Text>
-      <Text style={styles.body}>
-        Architecture scaffold is running. API contract from shared package:{" "}
-        {sampleHealth.service} is {sampleHealth.status}.
-      </Text>
-    </View>
+    <Screen>
+      <Eyebrow>ONE SMALL STEP TODAY</Eyebrow>
+      <Title>{state.prefs.minutes} minutes is enough</Title>
+
+      <Card style={styles.streakCard}>
+        <View style={styles.streakRow}>
+          <Flame size={30} color={COLORS.accent} />
+          <Text style={styles.streakNumber}>{streaks.current}</Text>
+          <View>
+            <Text style={styles.streakLabel}>day streak</Text>
+            <Text style={styles.streakSub}>
+              Longest: {streaks.longest} · Total days: {state.completedDays.length}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.freezeRow}>
+          <Snowflake size={14} color={COLORS.secondary} />
+          <Text style={styles.freezeText}>
+            {streaks.freezesLeft > 0
+              ? "1 streak freeze ready — one missed day won't break your streak."
+              : "This month's freeze is used. A fresh start still counts."}
+          </Text>
+        </View>
+        <ProgressBar value={plan.length ? doneCount / plan.length : 0} />
+        <Text style={styles.progressText}>
+          {allDone
+            ? "Today's workout complete. See you tomorrow."
+            : `${doneCount} of ${plan.length} exercises done today`}
+        </Text>
+      </Card>
+
+      <Text style={styles.sectionTitle}>Today&apos;s workout</Text>
+      {plan.map((exercise) => (
+        <ExerciseCard
+          key={exercise.id}
+          exercise={exercise}
+          done={doneToday.has(exercise.id)}
+          onToggle={() => update(toggleExercise(state, exercise.id))}
+        />
+      ))}
+
+      <LimeButton
+        title={allDone ? "Done today — nice work" : "Finish today's workout"}
+        disabled={!allDone}
+        onPress={() => {}}
+      />
+      <Body>
+        Any effort counts. Missed a day? Your progress stays — just show up today.
+      </Body>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#050706",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-    gap: 12,
-  },
-  eyebrow: {
-    color: "#B7FF00",
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 2,
-  },
-  title: {
-    color: "#F4F7F2",
-    fontSize: 28,
-    fontWeight: "800",
-    textAlign: "center",
-  },
-  body: {
-    color: "#A4AEA5",
-    fontSize: 15,
-    lineHeight: 22,
-    textAlign: "center",
-    maxWidth: 340,
-  },
+  label: { color: COLORS.text, fontSize: 15, fontWeight: "800", marginBottom: 8 },
+  pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  streakCard: { gap: 12 },
+  streakRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  streakNumber: { color: COLORS.text, fontSize: 44, fontWeight: "800" },
+  streakLabel: { color: COLORS.text, fontSize: 15, fontWeight: "700" },
+  streakSub: { color: COLORS.secondary, fontSize: 13, marginTop: 2 },
+  freezeRow: { flexDirection: "row", gap: 6, alignItems: "flex-start" },
+  freezeText: { color: COLORS.secondary, fontSize: 13, lineHeight: 18, flex: 1 },
+  progressText: { color: COLORS.secondary, fontSize: 13, fontWeight: "700" },
+  sectionTitle: { color: COLORS.text, fontSize: 19, fontWeight: "800", marginTop: 4 },
 });
