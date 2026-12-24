@@ -14,7 +14,15 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ScrollViewInstance,
+} from "react-native";
 import { ExerciseCard } from "../components/ExerciseCard";
 import {
   AppHeader,
@@ -40,9 +48,9 @@ import {
 import {
   DEMO_FRIENDS,
   EXERCISES,
+  LEVEL_LABEL,
   plannedExercises,
   type Exercise,
-  type Level,
   type Prefs,
 } from "../lib/fitness";
 import {
@@ -66,12 +74,6 @@ const EXERCISE_ICONS: Record<string, LucideIcon> = {
   burpees: Zap,
 };
 
-const LEVEL_LABEL: Record<number, string> = {
-  1: "Beginner flow",
-  2: "Intermediate",
-  3: "Advanced",
-};
-
 function initials(name: string): string {
   const clean = name.replace("(sample)", "").trim();
   const parts = clean.split(/\s+/).filter(Boolean);
@@ -91,8 +93,11 @@ export default function HomeScreen() {
   const [showPlan, setShowPlan] = useState(false);
   const [previewBroken, setPreviewBroken] = useState(false);
   const [inviteSent, setInviteSent] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const planY = useRef(0);
+  const pendingScroll = useRef(false);
   const [squad, setSquad] = useState<{ moved: number; total: number; names: string[] }>({
-    moved: DEMO_FRIENDS.filter((f) => f.currentStreak >= 3).length,
+    moved: DEMO_FRIENDS.filter((f) => f.currentStreak >= 1).length,
     total: DEMO_FRIENDS.length,
     names: DEMO_FRIENDS.slice(0, 3).map((f) => f.name),
   });
@@ -153,7 +158,7 @@ export default function HomeScreen() {
         <AppHeader />
         <Eyebrow>START IN ONE MINUTE</Eyebrow>
         <Title>Your plan, built around you</Title>
-        <Body>Three quick questions. No account, nothing to install.</Body>
+        <Body>Four quick questions. No password, nothing to install.</Body>
 
         <Card>
           <Text style={styles.label}>1. Pick a username for the leaderboard</Text>
@@ -172,8 +177,14 @@ export default function HomeScreen() {
         <Card>
           <Text style={styles.label}>2. Your starting level</Text>
           <View style={styles.pills}>
-            <Pill title="Beginner" selected={draft.level === 1} onPress={() => setDraft({ ...draft, level: 1 as Level })} />
-            <Pill title="Intermediate" selected={draft.level === 2} onPress={() => setDraft({ ...draft, level: 2 as Level })} />
+            {([1, 2, 3] as const).map((level) => (
+              <Pill
+                key={level}
+                title={LEVEL_LABEL[level]}
+                selected={draft.level === level}
+                onPress={() => setDraft({ ...draft, level })}
+              />
+            ))}
           </View>
         </Card>
 
@@ -281,7 +292,16 @@ export default function HomeScreen() {
             <Icon size={20} color={COLORS.accent} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.quickName}>{exercise.name}</Text>
+            <View style={styles.quickNameRow}>
+              <Text style={styles.quickName} numberOfLines={1}>
+                {exercise.name}
+              </Text>
+              {done ? (
+                <View style={styles.doneBadge}>
+                  <Check size={11} color="#101800" strokeWidth={3} />
+                </View>
+              ) : null}
+            </View>
             <Text style={styles.quickMeta}>
               {exercise.minutes} min • {LEVEL_LABEL[exercise.level]}
             </Text>
@@ -289,21 +309,28 @@ export default function HomeScreen() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={`Watch ${exercise.name} tutorial`}
           onPress={() => Linking.openURL(exercise.url)}
-          style={[styles.playCircle, done && styles.playCircleDone]}
+          style={styles.playCircle}
         >
-          {done ? (
-            <Check size={15} color="#101800" />
-          ) : (
-            <Play size={14} color={COLORS.secondary} />
-          )}
+          <Play size={14} color={done ? COLORS.accent : COLORS.secondary} />
         </Pressable>
       </View>
     );
   };
 
+  const onStartFlow = () => {
+    if (allDone) return;
+    if (showPlan && planY.current > 0) {
+      scrollRef.current?.scrollTo({ y: Math.max(0, planY.current - 10), animated: true });
+      return;
+    }
+    pendingScroll.current = true;
+    setShowPlan(true);
+  };
+
   return (
-    <Screen>
+    <Screen scrollRef={scrollRef}>
       <AppHeader right={<StreakPill days={displayStreak} />} />
       <Eyebrow>NO PRESSURE, JUST PROGRESS</Eyebrow>
       <Title>One small step today</Title>
@@ -356,11 +383,11 @@ export default function HomeScreen() {
             allDone
               ? "Done today — nice work"
               : showPlan
-                ? "Flow in progress — tap exercises below"
+                ? `Continue ${prefs.minutes}-Min Flow`
                 : `Start ${prefs.minutes}-Min Flow`
           }
           disabled={allDone}
-          onPress={() => setShowPlan(true)}
+          onPress={onStartFlow}
         />
         <GhostButton
           title={previewBroken ? "Restore streak preview" : "Not today (Preview broken streak)"}
@@ -370,11 +397,40 @@ export default function HomeScreen() {
           <Snowflake size={13} color={COLORS.secondary} />
           <Text style={styles.freezeText}>
             {streaks.freezesLeft > 0
-              ? `1 freeze ready · Longest ${streaks.longest} · Total ${state.completedDays.length} days`
+              ? `${streaks.freezesLeft} freeze ready · Longest ${streaks.longest} · Total ${state.completedDays.length} days`
               : `Freeze used this month · Longest ${streaks.longest} · Total ${state.completedDays.length} days — a fresh start still counts.`}
           </Text>
         </View>
       </Card>
+
+      {showPlan ? (
+        <View
+          style={styles.planBlock}
+          onLayout={(e) => {
+            planY.current = e.nativeEvent.layout.y;
+            if (pendingScroll.current) {
+              pendingScroll.current = false;
+              scrollRef.current?.scrollTo({
+                y: Math.max(0, e.nativeEvent.layout.y - 10),
+                animated: true,
+              });
+            }
+          }}
+        >
+          <SectionHeader
+            title="Today's workout"
+            right={`${doneCount} of ${plan.length} done`}
+          />
+          {plan.map((exercise) => (
+            <ExerciseCard
+              key={exercise.id}
+              exercise={exercise}
+              done={doneToday.has(exercise.id)}
+              onToggle={() => toggleAndSync(exercise.id)}
+            />
+          ))}
+        </View>
+      ) : null}
 
       <Card style={styles.squadCard}>
         <View style={styles.avatars}>
@@ -396,7 +452,7 @@ export default function HomeScreen() {
         <View style={{ flex: 1 }}>
           <Text style={styles.squadTitle}>Squad active</Text>
           <Text style={styles.squadSub}>
-            {squad.moved} of {squad.total} moved today
+            {squad.moved} of {squad.total} on a streak
           </Text>
         </View>
         <Pressable accessibilityRole="button" onPress={onInvite} style={styles.invitePill}>
@@ -413,24 +469,7 @@ export default function HomeScreen() {
         </Card>
       ) : null}
 
-      {showPlan || allDone ? (
-        <>
-          <SectionHeader
-            title="Today's workout"
-            right={`${doneCount} of ${plan.length} done`}
-          />
-          {plan.map((exercise) => (
-            <ExerciseCard
-              key={exercise.id}
-              exercise={exercise}
-              done={doneToday.has(exercise.id)}
-              onToggle={() => toggleAndSync(exercise.id)}
-            />
-          ))}
-        </>
-      ) : null}
-
-      <SectionHeader title="Quick Exercises" right="Tap any to log" />
+      <SectionHeader title="Quick Exercises" right="Tap a row to log" />
       {EXERCISES.map(quickRow)}
 
       <Body>
@@ -550,7 +589,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  quickName: { color: COLORS.text, fontSize: 16, fontWeight: "800" },
+  quickNameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  quickName: { color: COLORS.text, fontSize: 16, fontWeight: "800", flexShrink: 1 },
+  doneBadge: {
+    width: 17,
+    height: 17,
+    borderRadius: 9,
+    backgroundColor: COLORS.accent,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   quickMeta: { color: COLORS.secondary, fontSize: 13, marginTop: 2 },
   playCircle: {
     width: 38,
@@ -562,5 +610,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  playCircleDone: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
+  planBlock: { gap: 12 },
 });

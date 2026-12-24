@@ -1,16 +1,16 @@
-# Fitness App — Consistency Companion
+# RepUp (Fitness App) — Consistency Companion
 
 Mobile-first fitness app focused on helping beginners stay consistent with
 exercise: *"Help people stay consistent and move forward."*
 
-The mobile web app is now a working local-first prototype of the product:
-3-question onboarding (level, time per day, goal) → a daily bodyweight workout
-plan with live YouTube tutorial links → streaks with a monthly freeze and
-no-guilt rules → achievements/badges → friends leaderboard (sample demo
-friends) → points and demo rewards → monthly wrapped with a calendar heatmap
-and a shareable story-style card. State persists in `localStorage` for now;
-guest accounts + server-side streaks are the next backend step (see
-"Next steps").
+RepUp is a working mobile-first prototype: 4-step onboarding (username, level,
+time per day, goal) → a daily bodyweight plan with live YouTube tutorial links
+→ streaks with a monthly freeze and no-guilt rules → a four-tab app (Today,
+Squad, Rewards, Wrapped) with a friends leaderboard, challenges, badge tiers,
+achievements, placeholder coupons (no real codes) and a monthly wrapped with a
+calendar and shareable story card. State is local-first in `localStorage` and
+syncs to the guest API (`/api/guests`, `/api/activity`, `/api/friends`,
+`/api/challenges`, `/api/leaderboard`); streaks are computed on the server.
 
 ## Monorepo structure
 

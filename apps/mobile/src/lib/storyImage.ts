@@ -29,7 +29,7 @@ export function downloadStoryImage(data: StoryImageData): boolean {
   ctx.textAlign = "center";
   ctx.fillStyle = "#B7FF00";
   ctx.font = "800 44px system-ui, sans-serif";
-  ctx.fillText(`FITNESS APP · ${data.monthLabel.toUpperCase()}`, 540, 320);
+  ctx.fillText(`REPUP · ${data.monthLabel.toUpperCase()} WRAPPED`, 540, 320);
 
   ctx.fillStyle = "#F4F7F2";
   ctx.font = "800 150px system-ui, sans-serif";
@@ -40,7 +40,11 @@ export function downloadStoryImage(data: StoryImageData): boolean {
   ctx.fillStyle = "#A4AEA5";
   ctx.fillText(`${data.workoutDays} workout days this month`, 540, 1020);
   ctx.fillText(`${data.activeMinutes} minutes moved`, 540, 1130);
-  ctx.fillText(`Best day: ${data.bestWeekday}s`, 540, 1240);
+  ctx.fillText(
+    data.bestWeekday === "—" ? "Best day: not enough data yet" : `Best day: ${data.bestWeekday}s`,
+    540,
+    1240,
+  );
 
   ctx.fillStyle = "#F4F7F2";
   ctx.font = "800 52px system-ui, sans-serif";
@@ -48,7 +52,7 @@ export function downloadStoryImage(data: StoryImageData): boolean {
 
   const link = document.createElement("a");
   link.href = canvas.toDataURL("image/png");
-  link.download = "fitness-wrapped.png";
+  link.download = "repup-wrapped.png";
   link.click();
   return true;
 }

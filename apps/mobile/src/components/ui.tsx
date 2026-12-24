@@ -1,14 +1,19 @@
 import { Flame, Zap } from "lucide-react-native";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import {
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+/** Max width of the content column (phones get full width, web/tablet is centered). */
+export const CONTENT_MAX_WIDTH = 520;
 
 export const COLORS = {
   bg: "#050706",
@@ -24,14 +29,25 @@ export const COLORS = {
 export function Screen({
   children,
   style,
+  scrollRef,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+  scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
+  const insets = useSafeAreaInsets();
   return (
     <ScrollView
+      ref={scrollRef}
       style={styles.screen}
-      contentContainerStyle={[styles.content, style]}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingTop: insets.top + 14,
+          paddingBottom: 116 + insets.bottom,
+        },
+        style,
+      ]}
       showsVerticalScrollIndicator={false}
     >
       {children}
@@ -160,7 +176,13 @@ export function Body({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
-  content: { padding: 18, paddingBottom: 120, gap: 14 },
+  content: {
+    width: "100%",
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: "center",
+    paddingHorizontal: 18,
+    gap: 14,
+  },
   card: {
     backgroundColor: COLORS.card,
     borderColor: COLORS.border,

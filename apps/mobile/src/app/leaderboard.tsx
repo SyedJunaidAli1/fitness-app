@@ -5,6 +5,7 @@ import {
   RotateCcw,
   Sparkles,
   Swords,
+  Trophy,
   UserPlus,
   Zap,
   type LucideIcon,
@@ -22,6 +23,7 @@ import {
   Pill,
   ProgressBar,
   Screen,
+  SectionHeader,
   StreakPill,
   Title,
 } from "../components/ui";
@@ -34,7 +36,7 @@ import {
   respondFriendRequest,
   sendFriendRequest,
 } from "../lib/api";
-import { BADGES, DEMO_FRIENDS } from "../lib/fitness";
+import { DEMO_FRIENDS } from "../lib/fitness";
 import { computeStreaks, todayKey, useStoredState } from "../lib/store";
 
 interface Row {
@@ -54,14 +56,17 @@ const TIERS: { days: number; label: string; Icon: LucideIcon }[] = [
   { days: 7, label: "Starter", Icon: Zap },
   { days: 14, label: "Spark", Icon: Sparkles },
   { days: 30, label: "Iron", Icon: Crown },
-  { days: 100, label: "Legend", Icon: Crown },
+  { days: 100, label: "Legend", Icon: Trophy },
 ];
 
+const COMEBACK_COLOR = "#E8B93C";
+
 function tierFor(streak: number, total: number): Tier {
+  if (streak >= 100) return { label: "Legend 100d", Icon: Trophy, color: COLORS.accent };
   if (streak >= 30) return { label: "Iron 30d", Icon: Crown, color: COLORS.accent };
   if (streak >= 14) return { label: "Spark 14d", Icon: Sparkles, color: COLORS.accent };
   if (streak >= 7) return { label: "Starter 7d", Icon: Zap, color: COLORS.accent };
-  if (total >= 10) return { label: "Comeback", Icon: RotateCcw, color: "#E8B93C" };
+  if (total >= 10) return { label: "Comeback", Icon: RotateCcw, color: COMEBACK_COLOR };
   return { label: "Starter 7d", Icon: Zap, color: COLORS.secondary };
 }
 
@@ -153,7 +158,6 @@ export default function LeaderboardScreen() {
       ].sort((a, b) => b.streak - a.streak || b.total - a.total);
 
   const yourRank = rows.findIndex((r) => r.you) + 1;
-  const earnedBadges = BADGES.filter((b) => streaks.longest >= b.thresholdDays);
 
   const onSendFriend = async () => {
     if (!guestId || friendName.trim().length < 2) return;
@@ -263,12 +267,16 @@ export default function LeaderboardScreen() {
           {TIERS.map((tier) => (
             <View key={tier.label} style={styles.tierRow}>
               <tier.Icon size={15} color={COLORS.accent} />
-              <Text style={styles.rowName}>
-                {tier.label} {tier.days}d
-              </Text>
+              <Text style={styles.rowName}>{tier.label}</Text>
+              <Text style={styles.tierRule}>{tier.days}-day streak</Text>
             </View>
           ))}
-          <Body>Reach a streak length to earn its tier on your squad row.</Body>
+          <View style={styles.tierRow}>
+            <RotateCcw size={15} color={COMEBACK_COLOR} />
+            <Text style={styles.rowName}>Comeback</Text>
+            <Text style={styles.tierRule}>10 total workout days after a break</Text>
+          </View>
+          <Body>Reach a milestone to earn its tier on your squad row.</Body>
         </Card>
       ) : null}
 
@@ -280,7 +288,7 @@ export default function LeaderboardScreen() {
         const isNudge = !row.you && row.streak <= 1;
         const acted = cheered.has(row.name);
         return (
-          <Card key={row.name} style={[styles.squadRow, (i === 0 || row.you) && styles.youCard]}>
+          <Card key={`${row.name}-${i}`} style={[styles.squadRow, (i === 0 || row.you) && styles.youCard]}>
             <Text
               style={[
                 styles.rank,
@@ -331,7 +339,7 @@ export default function LeaderboardScreen() {
                     (i === 0 || acted || isNudge) && styles.actionPillTextAccent,
                   ]}
                 >
-                  {isNudge && !acted ? "Nudge" : acted ? "Cheered" : "Cheer"}
+                  {acted ? (isNudge ? "Nudged" : "Cheered") : isNudge ? "Nudge" : "Cheer"}
                 </Text>
               </Pressable>
             ) : null}
@@ -347,7 +355,7 @@ export default function LeaderboardScreen() {
       </Pressable>
       <Body>Your rank right now: #{yourRank}.</Body>
 
-      <Text style={styles.sectionTitle}>Friends</Text>
+      <SectionHeader title="Friends" />
       {!guestId ? (
         <Body>Finish onboarding with a username to add friends and sync your streak.</Body>
       ) : (
@@ -389,7 +397,9 @@ export default function LeaderboardScreen() {
             {friends && friends.friends.length > 0 ? (
               <View style={styles.chips}>
                 {friends.friends.map((name) => (
-                  <Pill key={name} title={name} selected={false} />
+                  <View key={name} style={styles.friendChip}>
+                    <Text style={styles.friendChipText}>{name}</Text>
+                  </View>
                 ))}
               </View>
             ) : (
@@ -402,7 +412,7 @@ export default function LeaderboardScreen() {
         </>
       )}
 
-      <Text style={styles.sectionTitle}>Challenges</Text>
+      <SectionHeader title="Challenges" />
       {!guestId ? (
         <Body>Create a guest profile in onboarding to duel a friend.</Body>
       ) : (
@@ -480,51 +490,19 @@ export default function LeaderboardScreen() {
       )}
 
       {message ? <Body>{message}</Body> : null}
-      <GhostButton title="Refresh leaderboard & friends" onPress={() => { loadBoard(); loadSocial(); }} />
-
-      <Text style={styles.sectionTitle}>Your badges</Text>
-      <Body>
-        {streaks.longest === 0
-          ? "Complete your first workout to earn First Step."
-          : `Longest streak so far: ${streaks.longest} day${streaks.longest === 1 ? "" : "s"}.`}
-      </Body>
-      {BADGES.map((badge) => {
-        const earned = earnedBadges.some((b) => b.id === badge.id);
-        return (
-          <Card key={badge.id} style={!earned ? styles.lockedCard : styles.earnedCard}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.badgeName}>{badge.title}</Text>
-              <Text style={earned ? styles.earnedText : styles.lockedText}>
-                {earned ? "Earned" : `${badge.thresholdDays}-day streak`}
-              </Text>
-            </View>
-            <Text style={styles.rowSub}>{badge.description}</Text>
-          </Card>
-        );
-      })}
+      <GhostButton title="Refresh squad" onPress={() => { loadBoard(); loadSocial(); }} />
+      <Body>Achievements live in the Rewards tab, alongside your points and coupons.</Body>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  heroCard: { flexDirection: "row", alignItems: "center", gap: 14 },
-  heroNumber: { color: COLORS.accent, fontSize: 36, fontWeight: "800" },
-  heroTitle: { color: COLORS.text, fontSize: 17, fontWeight: "800" },
-  heroSub: { color: COLORS.secondary, fontSize: 13, marginTop: 2 },
-  rowCard: { flexDirection: "row", alignItems: "center", gap: 12 },
   youCard: { borderColor: COLORS.accent },
-  rank: { color: COLORS.secondary, fontSize: 16, fontWeight: "800", width: 22 },
-  rowName: { color: COLORS.text, fontSize: 15, fontWeight: "700" },
+  rank: { color: COLORS.secondary, fontSize: 15, fontWeight: "800", width: 18 },
+  rowName: { color: COLORS.text, fontSize: 15, fontWeight: "700", flexShrink: 1 },
   rowSub: { color: COLORS.secondary, fontSize: 12, marginTop: 2 },
-  streakText: { color: COLORS.accent, fontSize: 15, fontWeight: "800" },
-  sectionTitle: { color: COLORS.text, fontSize: 19, fontWeight: "800", marginTop: 6 },
   cardTitle: { color: COLORS.text, fontSize: 15, fontWeight: "800" },
-  badgeName: { color: COLORS.text, fontSize: 15, fontWeight: "800" },
-  earnedText: { color: COLORS.accent, fontSize: 12, fontWeight: "800" },
-  lockedText: { color: COLORS.secondary, fontSize: 12, fontWeight: "700" },
-  lockedCard: { opacity: 0.55 },
-  earnedCard: { borderColor: COLORS.accent },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   statusText: { color: COLORS.accent, fontSize: 12, fontWeight: "800", textTransform: "uppercase" },
   inlineRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   input: {
@@ -538,7 +516,16 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  requestRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  friendChip: {
+    backgroundColor: "rgba(255,255,255,0.05)",
+    borderColor: COLORS.border,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  friendChipText: { color: COLORS.text, fontSize: 13, fontWeight: "700" },
+  requestRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   requestActions: { flexDirection: "row", gap: 8 },
   titleRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   tiersPill: {
@@ -555,18 +542,19 @@ const styles = StyleSheet.create({
   },
   tiersPillText: { color: COLORS.text, fontSize: 12, fontWeight: "700", lineHeight: 15 },
   tierRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  squadRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  tierRule: { color: COLORS.secondary, fontSize: 12, flex: 1, textAlign: "right" },
+  squadRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   rankAccent: { color: COLORS.accent },
   avatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: "#151a14",
     alignItems: "center",
     justifyContent: "center",
   },
   avatarAccent: { backgroundColor: COLORS.accent },
-  avatarText: { color: COLORS.text, fontSize: 14, fontWeight: "800" },
+  avatarText: { color: COLORS.text, fontSize: 13, fontWeight: "800" },
   avatarTextAccent: { color: "#101800" },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   activeDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.accent },
@@ -584,7 +572,7 @@ const styles = StyleSheet.create({
   },
   tierPillText: { fontSize: 10.5, fontWeight: "700" },
   streakCol: { alignItems: "flex-end", gap: 2 },
-  streakBig: { color: COLORS.text, fontSize: 20, fontWeight: "800" },
+  streakBig: { color: COLORS.text, fontSize: 19, fontWeight: "800" },
   streakBigYou: { color: COLORS.accent },
   nextTierText: { color: COLORS.secondary, fontSize: 10.5 },
   actionPill: {
@@ -593,7 +581,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 999,
     paddingVertical: 8,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
   },
   actionPillAccent: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
   actionPillText: { color: COLORS.secondary, fontSize: 12, fontWeight: "800" },

@@ -15,6 +15,8 @@ export interface StoredState {
   reminderEnabled: boolean;
   /** "HH:MM" local time after which the at-risk banner appears. */
   reminderTime: string;
+  /** Placeholder coupons the user marked as claimed (no real codes exist). */
+  claimedCoupons: string[];
 }
 
 const EMPTY: StoredState = {
@@ -26,6 +28,7 @@ const EMPTY: StoredState = {
   demoSeeded: false,
   reminderEnabled: false,
   reminderTime: "20:00",
+  claimedCoupons: [],
 };
 
 const KEY = "fitness-app-v1";
@@ -195,7 +198,8 @@ export function toggleExercise(
 ): StoredState {
   const today = todayKey();
   const doneToday = new Set(state.completions[today] ?? []);
-  if (doneToday.has(exerciseId)) doneToday.delete(exerciseId);
+  const wasDone = doneToday.has(exerciseId);
+  if (wasDone) doneToday.delete(exerciseId);
   else doneToday.add(exerciseId);
 
   const completions = { ...state.completions, [today]: [...doneToday] };
@@ -206,7 +210,9 @@ export function toggleExercise(
     const allDone = plan.every((e) => doneToday.has(e.id));
     if (allDone && !completedDays.includes(today)) {
       completedDays = [...completedDays, today];
-    } else if (!allDone) {
+    } else if (!allDone && wasDone) {
+      // Only un-checking an exercise can take back today's completed day.
+      // Checking extra quick exercises never erases a day already earned.
       completedDays = completedDays.filter((d) => d !== today);
     }
   }

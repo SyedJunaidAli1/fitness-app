@@ -11,14 +11,17 @@ person's level, time and equipment, and strict streak-to-zero mechanics punish
 exactly the people who need a comeback path.
 
 ## What was built (mobile web, no login, no install)
-- **3-question onboarding** (level, minutes/day, goal) → a personal daily plan.
-- **Exercise panel** on Home and in the Workouts tab: short bodyweight
-  exercises (no equipment), each with a live YouTube tutorial link and a
-  one-tap "Mark done". Completing the day's plan completes the day.
+- **4-step onboarding** (username, level, minutes/day, goal) → a personal daily
+  plan; no password, just a guest profile.
+- **Four-tab app (Today, Squad, Rewards, Wrapped):** Today holds the streak
+  card, squad strip, today's flow and Quick Exercises — short bodyweight
+  exercises (no equipment), each with a live YouTube tutorial link and one-tap
+  logging. Completing the day's plan completes the day.
 - **Streaks, no-guilt rules:** progress is never erased, one freeze per month
   covers a single missed day, and the copy always invites a fresh start.
-- **Friends leaderboard** ranked by current streak, with rank badges and a
-  personal badge shelf (First Step → Week Warrior → Consistent Pro → …).
+- **Friends leaderboard** ranked by current streak, with badge tiers (Starter →
+  Spark → Iron → Legend, plus Comeback for returning players). Achievements
+  (First Step → Week Warrior → Consistent Pro → …) live in the Rewards tab.
   Guests sync to the server: add friends by username, accept requests, and
   the board narrows to you + accepted friends. Labelled sample friends are
   only a fallback when the API is unreachable.

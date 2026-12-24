@@ -1,7 +1,8 @@
 import { router, usePathname } from "expo-router";
 import { Gift, House, Sparkles, Users } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { COLORS } from "./ui";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { COLORS, CONTENT_MAX_WIDTH } from "./ui";
 
 const TABS = [
   { path: "/", label: "Today", Icon: House },
@@ -12,10 +13,13 @@ const TABS = [
 
 export function BottomBar() {
   const pathname = usePathname();
-  const activePath =
-    pathname === "/exercises" ? "/" : pathname === "/leaderboard" ? "/leaderboard" : pathname;
+  const insets = useSafeAreaInsets();
+  const activePath = pathname === "/exercises" ? "/" : pathname;
   return (
-    <View style={styles.wrap} pointerEvents="box-none">
+    <View
+      style={[styles.wrap, { bottom: Math.max(insets.bottom, 10) + 8 }]}
+      pointerEvents="box-none"
+    >
       <View style={styles.bar}>
         {TABS.map(({ path, label, Icon }) => {
           const active = activePath === path;
@@ -23,6 +27,7 @@ export function BottomBar() {
             <Pressable
               key={path}
               accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
               onPress={() => router.replace(path)}
               style={styles.tab}
             >
@@ -41,7 +46,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 14,
     right: 14,
-    bottom: 16,
     alignItems: "center",
   },
   bar: {
@@ -53,7 +57,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 10,
     width: "100%",
-    maxWidth: 480,
+    maxWidth: CONTENT_MAX_WIDTH - 36,
   },
   tab: { flex: 1, alignItems: "center", gap: 4 },
   label: { fontSize: 11, fontWeight: "600", color: COLORS.secondary },

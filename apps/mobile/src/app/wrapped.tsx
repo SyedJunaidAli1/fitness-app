@@ -28,6 +28,7 @@ import {
 } from "../lib/store";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const WEEKDAY_INITIALS = ["M", "T", "W", "T", "F", "S", "S"];
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -82,10 +83,8 @@ export default function WrappedScreen() {
   const bestMonth =
     yearDays > 0 ? MONTHS[monthCounts.indexOf(Math.max(...monthCounts))] : "—";
 
-  const daysInMonthForPct = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const consistencyPct = daysInMonthForPct
-    ? Math.round((monthDays / daysInMonthForPct) * 100)
-    : 0;
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const consistencyPct = daysInMonth ? Math.round((monthDays / daysInMonth) * 100) : 0;
   const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const prevPrefix = dateKey(prevDate).slice(0, 7);
   const prevMonthName = MONTHS[prevDate.getMonth()];
@@ -128,21 +127,31 @@ export default function WrappedScreen() {
   ];
   const currentSlide = slides[slide];
 
-  const calendarCells: { key: string; day: number; done: boolean; isToday: boolean }[] = [];
+  // Calendar aligned to real weekdays (Monday-first, matching Today's week row).
+  type CalendarCell = { key: string; day: number; done: boolean; isToday: boolean };
   const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const leadingBlanks = (firstOfMonth.getDay() + 6) % 7;
+  const calendarWeeks: (CalendarCell | null)[][] = [];
+  let week: (CalendarCell | null)[] = new Array(leadingBlanks).fill(null);
   for (let i = 1; i <= daysInMonth; i++) {
     const key = dateKey(new Date(now.getFullYear(), now.getMonth(), i));
-    calendarCells.push({
+    week.push({
       key,
       day: i,
       done: completedSet.has(key),
       isToday: key === todayKey(),
     });
+    if (week.length === 7) {
+      calendarWeeks.push(week);
+      week = [];
+    }
   }
-  void firstOfMonth;
+  if (week.length > 0) {
+    while (week.length < 7) week.push(null);
+    calendarWeeks.push(week);
+  }
 
-  const shareText = `My ${MONTHS[now.getMonth()]} wrapped: ${monthDays} workout days, ${minutesThisMonth} active minutes, longest streak ${streaks.longest} day${streaks.longest === 1 ? "" : "s"} on Fitness App. Every rep moves you forward.`;
+  const shareText = `My ${MONTHS[now.getMonth()]} wrapped: ${monthDays} workout days, ${minutesThisMonth} active minutes, longest streak ${streaks.longest} day${streaks.longest === 1 ? "" : "s"} on RepUp. Every rep moves you forward.`;
 
   const onShare = async () => {
     try {
@@ -213,7 +222,14 @@ export default function WrappedScreen() {
 
         <View style={styles.slideMiddle}>
           <Text style={styles.slideEyebrow}>{currentSlide.eyebrow}</Text>
-          <Text style={styles.slideBig}>{currentSlide.big}</Text>
+          <Text
+            style={styles.slideBig}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+          >
+            {currentSlide.big}
+          </Text>
           <Text style={styles.slideBody}>{currentSlide.body}</Text>
         </View>
 
@@ -253,21 +269,6 @@ export default function WrappedScreen() {
       </Pressable>
       {imageMsg ? <Body>{imageMsg}</Body> : null}
 
-      <View style={styles.statsRow}>
-        <Card style={styles.statCard}>
-          <Text style={styles.statNumber}>{monthDays}</Text>
-          <Text style={styles.statLabel}>workout days</Text>
-        </Card>
-        <Card style={styles.statCard}>
-          <Text style={styles.statNumber}>{minutesThisMonth}</Text>
-          <Text style={styles.statLabel}>active minutes</Text>
-        </Card>
-        <Card style={styles.statCard}>
-          <Text style={styles.statNumber}>{streaks.longest}</Text>
-          <Text style={styles.statLabel}>longest streak</Text>
-        </Card>
-      </View>
-
       <Card>
         <Text style={styles.sectionTitle}>{yearPrefix} so far</Text>
         <Body>
@@ -279,21 +280,41 @@ export default function WrappedScreen() {
         <Text style={styles.sectionTitle}>
           {MONTHS[now.getMonth()]} calendar · best day: {bestWeekday}
         </Text>
-        <View style={styles.calendar}>
-          {calendarCells.map((cell) => (
-            <View
-              key={cell.key}
-              style={[
-                styles.cell,
-                cell.done && styles.cellDone,
-                cell.isToday && styles.cellToday,
-              ]}
-            >
-              <Text style={[styles.cellText, cell.done && styles.cellTextDone]}>
-                {cell.day}
+        <View style={styles.calendarGrid}>
+          <View style={styles.weekdayRow}>
+            {WEEKDAY_INITIALS.map((label, i) => (
+              <Text key={`${label}-${i}`} style={styles.weekdayLabel}>
+                {label}
               </Text>
+            ))}
+          </View>
+          {calendarWeeks.map((calendarWeek, wi) => (
+            <View key={wi} style={styles.calendarWeek}>
+              {calendarWeek.map((cell, ci) => (
+                <View key={cell?.key ?? `blank-${wi}-${ci}`} style={styles.calendarCellWrap}>
+                  {cell ? (
+                    <View
+                      style={[
+                        styles.cell,
+                        cell.done && styles.cellDone,
+                        cell.isToday && styles.cellToday,
+                      ]}
+                    >
+                      <Text style={[styles.cellText, cell.done && styles.cellTextDone]}>
+                        {cell.day}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              ))}
             </View>
           ))}
+          <View style={styles.legendRow}>
+            <View style={[styles.legendDot, { backgroundColor: COLORS.accent }]} />
+            <Text style={styles.legendText}>Workout day</Text>
+            <View style={[styles.legendDot, styles.legendDotToday]} />
+            <Text style={styles.legendText}>Today</Text>
+          </View>
         </View>
       </Card>
 
@@ -307,7 +328,7 @@ export default function WrappedScreen() {
       <Card>
         <Text style={styles.sectionTitle}>Streak reminders (in-app)</Text>
         <Body>
-          Shows a “streak at risk” banner on Home after this time when
+          Shows a “streak at risk” banner on the Today tab after this time when
           today&apos;s workout isn&apos;t done. Stored on this device — real push
           notifications are not set up yet.
         </Body>
@@ -408,15 +429,20 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
   },
   saveButtonText: { color: COLORS.text, fontSize: 15, fontWeight: "800" },
-  statsRow: { flexDirection: "row", gap: 10 },
-  statCard: { flex: 1, alignItems: "center" },
-  statNumber: { color: COLORS.text, fontSize: 26, fontWeight: "800" },
-  statLabel: { color: COLORS.secondary, fontSize: 11, fontWeight: "700", marginTop: 2, textAlign: "center" },
   sectionTitle: { color: COLORS.text, fontSize: 15, fontWeight: "800", marginBottom: 10 },
-  calendar: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  calendarGrid: { marginHorizontal: -2 },
+  weekdayRow: { flexDirection: "row", marginBottom: 2 },
+  weekdayLabel: {
+    flex: 1,
+    textAlign: "center",
+    color: COLORS.secondary,
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  calendarWeek: { flexDirection: "row" },
+  calendarCellWrap: { flex: 1, padding: 2 },
   cell: {
-    width: 34,
-    height: 34,
+    aspectRatio: 1,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -428,6 +454,10 @@ const styles = StyleSheet.create({
   cellToday: { borderColor: COLORS.accent, borderWidth: 2 },
   cellText: { color: COLORS.secondary, fontSize: 12, fontWeight: "700" },
   cellTextDone: { color: "#101800" },
+  legendRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
+  legendDot: { width: 10, height: 10, borderRadius: 3 },
+  legendDotToday: { borderWidth: 1.5, borderColor: COLORS.accent, marginLeft: 10 },
+  legendText: { color: COLORS.secondary, fontSize: 11.5 },
   storyCard: {
     alignSelf: "center",
     width: "100%",

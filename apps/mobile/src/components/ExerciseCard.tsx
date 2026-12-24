@@ -1,13 +1,7 @@
 import { Check, Clock, Play } from "lucide-react-native";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
-import type { Exercise } from "../lib/fitness";
+import { LEVEL_LABEL, type Exercise } from "../lib/fitness";
 import { Card, COLORS } from "./ui";
-
-const LEVEL_LABEL: Record<number, string> = {
-  1: "Beginner",
-  2: "Intermediate",
-  3: "Advanced",
-};
 
 export function ExerciseCard({
   exercise,

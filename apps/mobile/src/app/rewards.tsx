@@ -13,7 +13,6 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react-native";
-import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   AppHeader,
@@ -53,24 +52,27 @@ const BADGE_ICONS: Record<string, LucideIcon> = {
 };
 
 export default function RewardsScreen() {
-  const { state } = useStoredState();
-  const [claimed, setClaimed] = useState<Set<string>>(new Set());
+  const { state, update } = useStoredState();
   const points = totalPoints(state);
   const level = levelInfo(points);
   const streaks = computeStreaks(state.completedDays);
   const longest = streaks.longest;
-  const readyCount = COUPONS.filter((c) => longest >= c.threshold).length;
+  const claimed = state.claimedCoupons ?? [];
+  const readyCount = COUPONS.filter(
+    (c) => longest >= c.threshold && !claimed.includes(c.id),
+  ).length;
   const earnedBadges = BADGES.filter((b) => longest >= b.thresholdDays);
 
   const onClaim = (id: string) => {
-    setClaimed((prev) => new Set(prev).add(id));
+    if (claimed.includes(id)) return;
+    update({ ...state, claimedCoupons: [...claimed, id] });
   };
 
   return (
     <Screen>
       <AppHeader right={<StreakPill days={streaks.current} />} />
       <Eyebrow>EFFORT FEELS WORTHWHILE</Eyebrow>
-      <Title>Rewards & Coupons</Title>
+      <Title>Rewards &amp; Coupons</Title>
 
       <Card style={styles.heroCard}>
         <View style={styles.pointsBlock}>
@@ -95,12 +97,18 @@ export default function RewardsScreen() {
 
       <View style={styles.sectionRow}>
         <Text style={styles.sectionTitle}>Streak Coupons</Text>
-        <Text style={styles.readyText}>{readyCount} Ready to claim</Text>
+        <Text style={[styles.readyText, readyCount === 0 && styles.readyTextMuted]}>
+          {readyCount > 0
+            ? `${readyCount} ready to claim`
+            : longest === 0
+              ? "Keep a streak to unlock"
+              : "Nothing new to claim"}
+        </Text>
       </View>
 
       {COUPONS.map((coupon) => {
         const unlocked = longest >= coupon.threshold;
-        const isClaimed = claimed.has(coupon.id);
+        const isClaimed = claimed.includes(coupon.id);
         const Icon = coupon.Icon;
         return (
           <Card key={coupon.id} style={unlocked ? styles.unlockedCard : undefined}>
@@ -125,15 +133,25 @@ export default function RewardsScreen() {
               )}
             </View>
             {unlocked ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => onClaim(coupon.id)}
-                style={[styles.claimButton, isClaimed && styles.claimButtonDone]}
-              >
-                <Text style={styles.claimButtonText}>
-                  {isClaimed ? "Placeholder claimed" : coupon.claimLabel}
-                </Text>
-              </Pressable>
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: isClaimed }}
+                  disabled={isClaimed}
+                  onPress={() => onClaim(coupon.id)}
+                  style={[styles.claimButton, isClaimed && styles.claimButtonDone]}
+                >
+                  <Text style={styles.claimButtonText}>
+                    {isClaimed ? "Placeholder claimed" : coupon.claimLabel}
+                  </Text>
+                </Pressable>
+                {isClaimed ? (
+                  <Text style={styles.placeholderNote}>
+                    Placeholder only — no code was issued. Real codes are not part of
+                    this prototype.
+                  </Text>
+                ) : null}
+              </>
             ) : (
               <ProgressBar value={longest / coupon.threshold} />
             )}
@@ -142,9 +160,8 @@ export default function RewardsScreen() {
       })}
 
       <Body>
-        Coupons are placeholders — claiming one only marks it claimed here; no
-        real discount codes are issued in this prototype. Points come from
-        finished exercises (10) and completed days (25).
+        Coupons are placeholders — no real discount codes are issued. Points come
+        from finished exercises (10) and completed days (25).
       </Body>
 
       <SectionHeader
@@ -157,7 +174,7 @@ export default function RewardsScreen() {
           const Icon = BADGE_ICONS[badge.id] ?? Flag;
           return (
             <View key={badge.id} style={styles.gridItem}>
-              <Card style={earned ? styles.earnedCard : styles.lockedCard}>
+              <Card style={[styles.badgeCard, earned ? styles.earnedCard : styles.lockedCard]}>
                 <View style={[styles.badgeIconCircle, earned && styles.badgeIconCircleEarned]}>
                   <Icon size={18} color={earned ? "#101800" : COLORS.secondary} />
                 </View>
@@ -188,10 +205,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "baseline",
     justifyContent: "space-between",
+    gap: 10,
     marginTop: 6,
   },
   sectionTitle: { color: COLORS.text, fontSize: 20, fontWeight: "800" },
-  readyText: { color: COLORS.accent, fontSize: 12, fontWeight: "800" },
+  readyText: { color: COLORS.accent, fontSize: 12, fontWeight: "800", flexShrink: 1, textAlign: "right" },
+  readyTextMuted: { color: COLORS.secondary, fontWeight: "600" },
   couponTop: { flexDirection: "row", alignItems: "center", gap: 14 },
   couponIconBox: {
     width: 52,
@@ -205,12 +224,12 @@ const styles = StyleSheet.create({
   couponTitle: { color: COLORS.text, fontSize: 16, fontWeight: "800", lineHeight: 21 },
   couponSub: { color: COLORS.secondary, fontSize: 13, marginTop: 3 },
   unlockedPill: {
-    backgroundColor: "#35d07f",
+    backgroundColor: COLORS.accent,
     borderRadius: 999,
     paddingVertical: 5,
     paddingHorizontal: 12,
   },
-  unlockedPillText: { color: "#06281a", fontSize: 11, fontWeight: "800" },
+  unlockedPillText: { color: "#101800", fontSize: 11, fontWeight: "800" },
   unlockedCard: { borderColor: COLORS.accent },
   claimButton: {
     backgroundColor: COLORS.accent,
@@ -219,10 +238,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 6,
   },
-  claimButtonDone: { opacity: 0.55 },
+  claimButtonDone: { opacity: 0.5 },
   claimButtonText: { color: "#101800", fontSize: 15, fontWeight: "800" },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-  gridItem: { width: "48%", flexGrow: 1 },
+  placeholderNote: { color: COLORS.secondary, fontSize: 12, lineHeight: 17 },
+  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 12 },
+  gridItem: { width: "47.5%" },
+  badgeCard: { flex: 1 },
   lockedCard: { opacity: 0.75 },
   earnedCard: { borderColor: COLORS.accent },
   badgeIconCircle: {

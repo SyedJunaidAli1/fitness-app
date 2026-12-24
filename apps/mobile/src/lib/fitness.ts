@@ -1,5 +1,12 @@
 export type Level = 1 | 2 | 3;
 
+/** Single source of truth for level names shown across Today, cards and filters. */
+export const LEVEL_LABEL: Record<Level, string> = {
+  1: "Beginner",
+  2: "Intermediate",
+  3: "Advanced",
+};
+
 export interface Exercise {
   id: string;
   name: string;
@@ -87,10 +94,22 @@ export interface Prefs {
   goal: string;
 }
 
-/** Today's plan: exercises at or below the user's level, sized to their time. */
+/**
+ * Today's plan: exercises at or below the user's level, sized to their time.
+ * Picks the exercises closest to the chosen level first so picking
+ * Intermediate/Advanced actually changes the plan (stable within a level).
+ */
 export function plannedExercises(prefs: Prefs): Exercise[] {
   const count = prefs.minutes === 5 ? 2 : prefs.minutes === 10 ? 3 : 5;
-  return EXERCISES.filter((e) => e.level <= prefs.level).slice(0, count);
+  return EXERCISES.filter((e) => e.level <= prefs.level)
+    .map((exercise, order) => ({ exercise, order }))
+    .sort(
+      (a, b) =>
+        Math.abs(a.exercise.level - prefs.level) -
+          Math.abs(b.exercise.level - prefs.level) || a.order - b.order,
+    )
+    .slice(0, count)
+    .map(({ exercise }) => exercise);
 }
 
 /** Clearly-labelled sample friends for the demo leaderboard (no real data). */
