@@ -8,9 +8,11 @@ import {
   Eyebrow,
   GhostButton,
   LimeButton,
+  Pill,
   Screen,
   Title,
 } from "../components/ui";
+import { downloadStoryImage } from "../lib/storyImage";
 import { exerciseById } from "../lib/fitness";
 import {
   computeStreaks,
@@ -29,6 +31,7 @@ const MONTHS = [
 export default function WrappedScreen() {
   const { state, update } = useStoredState();
   const [shared, setShared] = useState(false);
+  const [imageMsg, setImageMsg] = useState("");
 
   const now = new Date();
   const monthPrefix = todayKey().slice(0, 7);
@@ -54,6 +57,24 @@ export default function WrappedScreen() {
     state.completedDays.length > 0
       ? WEEKDAYS[weekdayCounts.indexOf(Math.max(...weekdayCounts))]
       : "—";
+
+  const yearPrefix = todayKey().slice(0, 4);
+  const yearDays = state.completedDays.filter((d) => d.startsWith(yearPrefix)).length;
+  const yearMinutes = Object.entries(state.completions)
+    .filter(([day]) => day.startsWith(yearPrefix))
+    .reduce(
+      (sum, [, ids]) =>
+        sum + ids.reduce((s, id) => s + (exerciseById.get(id)?.minutes ?? 0), 0),
+      0,
+    );
+  const monthCounts = new Array(12).fill(0) as number[];
+  for (const day of state.completedDays) {
+    if (day.startsWith(yearPrefix)) {
+      monthCounts[Number(day.slice(5, 7)) - 1] += 1;
+    }
+  }
+  const bestMonth =
+    yearDays > 0 ? MONTHS[monthCounts.indexOf(Math.max(...monthCounts))] : "—";
 
   const calendarCells: { key: string; day: number; done: boolean; isToday: boolean }[] = [];
   const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -114,6 +135,13 @@ export default function WrappedScreen() {
       </View>
 
       <Card>
+        <Text style={styles.sectionTitle}>{yearPrefix} so far</Text>
+        <Body>
+          {yearDays} workout days · {yearMinutes} active minutes · Best month: {bestMonth}
+        </Body>
+      </Card>
+
+      <Card>
         <Text style={styles.sectionTitle}>
           {MONTHS[now.getMonth()]} calendar · best day: {bestWeekday}
         </Text>
@@ -145,12 +173,50 @@ export default function WrappedScreen() {
       </View>
 
       <LimeButton title={shared ? "Shared — nice" : "Share my wrapped"} onPress={onShare} />
+      <GhostButton
+        title="Download story image (PNG)"
+        onPress={() =>
+          setImageMsg(
+            downloadStoryImage({
+              monthLabel: MONTHS[now.getMonth()],
+              streakDays: streaks.current,
+              workoutDays: monthDays,
+              activeMinutes: minutesThisMonth,
+              bestWeekday,
+            })
+              ? "Story image downloading — ready for Instagram."
+              : "Image download works in the web app.",
+          )
+        }
+      />
+      {imageMsg ? <Body>{imageMsg}</Body> : null}
       <View style={styles.shareHint}>
         <Share2 size={14} color={COLORS.secondary} />
         <Text style={styles.shareHintText}>
           Uses your device share sheet, or copies the text on web.
         </Text>
       </View>
+
+      <Card>
+        <Text style={styles.sectionTitle}>Streak reminders (in-app)</Text>
+        <Body>
+          Shows a “streak at risk” banner on Home after this time when
+          today&apos;s workout isn&apos;t done. Stored on this device — real push
+          notifications are not set up yet.
+        </Body>
+        <View style={styles.chipsRow}>
+          <Pill title="On" selected={state.reminderEnabled} onPress={() => update({ ...state, reminderEnabled: true })} />
+          <Pill title="Off" selected={!state.reminderEnabled} onPress={() => update({ ...state, reminderEnabled: false })} />
+          {["18:00", "20:00", "21:00"].map((time) => (
+            <Pill
+              key={time}
+              title={time}
+              selected={state.reminderTime === time}
+              onPress={() => update({ ...state, reminderTime: time, reminderEnabled: true })}
+            />
+          ))}
+        </View>
+      </Card>
 
       {state.prefs && !state.demoSeeded ? (
         <GhostButton
@@ -203,6 +269,7 @@ const styles = StyleSheet.create({
   storyBig: { color: COLORS.text, fontSize: 32, fontWeight: "800", lineHeight: 38 },
   storyLine: { color: COLORS.secondary, fontSize: 15 },
   storyFoot: { color: COLORS.text, fontSize: 13, fontWeight: "700", marginTop: 12 },
+  chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
   shareHint: { flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center" },
   shareHintText: { color: COLORS.secondary, fontSize: 12 },
 });

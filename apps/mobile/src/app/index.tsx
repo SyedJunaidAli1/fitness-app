@@ -144,6 +144,8 @@ export default function HomeScreen() {
   const doneCount = plan.filter((e) => doneToday.has(e.id)).length;
   const allDone = doneCount === plan.length;
   const streaks = computeStreaks(state.completedDays);
+  const now = new Date();
+  const nowTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
   return (
     <Screen>
@@ -177,6 +179,15 @@ export default function HomeScreen() {
             : `${doneCount} of ${plan.length} exercises done today`}
         </Text>
       </Card>
+
+      {state.reminderEnabled && !allDone && nowTime >= state.reminderTime ? (
+        <Card style={styles.riskCard}>
+          <Text style={styles.riskTitle}>Streak at risk</Text>
+          <Text style={styles.freezeText}>
+            Today&apos;s workout is still waiting — {state.prefs.minutes} minutes is enough to keep it alive.
+          </Text>
+        </Card>
+      ) : null}
 
       <Text style={styles.sectionTitle}>Today&apos;s workout</Text>
       {plan.map((exercise) => (
@@ -230,4 +241,6 @@ const styles = StyleSheet.create({
   freezeText: { color: COLORS.secondary, fontSize: 13, lineHeight: 18, flex: 1 },
   progressText: { color: COLORS.secondary, fontSize: 13, fontWeight: "700" },
   sectionTitle: { color: COLORS.text, fontSize: 19, fontWeight: "800", marginTop: 4 },
+  riskCard: { borderColor: COLORS.accent },
+  riskTitle: { color: COLORS.accent, fontSize: 15, fontWeight: "800" },
 });

@@ -1,13 +1,14 @@
-import { Gift, Lock } from "lucide-react-native";
+import { Gauge, Gift, Lock } from "lucide-react-native";
 import { StyleSheet, Text, View } from "react-native";
 import { Body, Card, COLORS, Eyebrow, ProgressBar, Screen, Title } from "../components/ui";
 import { REWARDS } from "../lib/fitness";
-import { totalPoints, useStoredState } from "../lib/store";
+import { levelInfo, totalPoints, useStoredState } from "../lib/store";
 
 export default function RewardsScreen() {
   const { state } = useStoredState();
   const points = totalPoints(state);
   const next = REWARDS.find((r) => points < r.points);
+  const level = levelInfo(points);
 
   return (
     <Screen>
@@ -20,6 +21,15 @@ export default function RewardsScreen() {
         <View>
           <Text style={styles.pointsNumber}>{points}</Text>
           <Text style={styles.pointsLabel}>points</Text>
+        </View>
+      </Card>
+
+      <Card style={styles.heroCard}>
+        <Gauge size={26} color={COLORS.accent} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.nextTitle}>Level {level.level}</Text>
+          <ProgressBar value={level.progress} />
+          <Text style={styles.nextSub}>{level.pointsToNext} points to level {level.level + 1}</Text>
         </View>
       </Card>
 

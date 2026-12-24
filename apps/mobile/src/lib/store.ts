@@ -11,6 +11,10 @@ export interface StoredState {
   /** Days where the full plan was completed (drives streaks). */
   completedDays: string[];
   demoSeeded: boolean;
+  /** In-app streak-at-risk reminder (local to this device). */
+  reminderEnabled: boolean;
+  /** "HH:MM" local time after which the at-risk banner appears. */
+  reminderTime: string;
 }
 
 const EMPTY: StoredState = {
@@ -20,6 +24,8 @@ const EMPTY: StoredState = {
   completions: {},
   completedDays: [],
   demoSeeded: false,
+  reminderEnabled: false,
+  reminderTime: "20:00",
 };
 
 const KEY = "fitness-app-v1";
@@ -224,6 +230,18 @@ export function seedDemoActivity(state: StoredState): StoredState {
     completions,
     completedDays: [...completedDays].sort(),
     demoSeeded: true,
+  };
+}
+
+/** 200 points per level after level 1. */
+export function levelInfo(points: number) {
+  const perLevel = 200;
+  const level = Math.floor(points / perLevel) + 1;
+  const intoLevel = points % perLevel;
+  return {
+    level,
+    progress: intoLevel / perLevel,
+    pointsToNext: perLevel - intoLevel,
   };
 }
 
