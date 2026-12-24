@@ -3,10 +3,14 @@
 Mobile-first fitness app focused on helping beginners stay consistent with
 exercise: *"Help people stay consistent and move forward."*
 
-This repository currently contains the **project architecture scaffold only**
-(step 1 of the build plan). Product features (streaks, exercises, leaderboard,
-badges, rewards, wrapped) are planned and will be built incrementally on top
-of this foundation — they are not implemented yet.
+The mobile web app is now a working local-first prototype of the product:
+3-question onboarding (level, time per day, goal) → a daily bodyweight workout
+plan with live YouTube tutorial links → streaks with a monthly freeze and
+no-guilt rules → achievements/badges → friends leaderboard (sample demo
+friends) → points and demo rewards → monthly wrapped with a calendar heatmap
+and a shareable story-style card. State persists in `localStorage` for now;
+guest accounts + server-side streaks are the next backend step (see
+"Next steps").
 
 ## Monorepo structure
 
@@ -101,6 +105,12 @@ Expo Web export (886 modules bundled), Next.js production build, live
 
 ## Next steps (planned, not yet built)
 
-Guest identity → daily exercise tracking → streaks (no-guilt comeback design)
-→ achievements/badges → friends leaderboard → points/rewards → monthly
-wrapped + story-style sharing.
+Guest identity sync (backend users + activities, server-side streak/XP so
+client values are never trusted) → real friends + live leaderboard → streak
+reminders → real partner coupons delivered server-side → native app build.
+Demo-data boundaries in the prototype: leaderboard friends are labelled
+samples, rewards unlock demo items only (no real coupon codes), and the
+Wrapped screen's "Load sample activity" button seeds demo days for testing.
+
+Submission docs: `docs/ONE_PAGE.md` (user, decisions, next improvements) and
+`docs/AI_NOTES.md` (tools, prompts, and fixes made during the build).
