@@ -19,6 +19,16 @@ const EMPTY: StoredState = {
 
 const KEY = "fitness-app-v1";
 
+interface StorageLike {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => void;
+}
+
+function storage(): StorageLike | undefined {
+  const value: unknown = Reflect.get(globalThis, "localStorage");
+  return value as StorageLike | undefined;
+}
+
 /** Local (yyyy-mm-dd) calendar key for a date. */
 export function dateKey(d: Date): string {
   const y = d.getFullYear();
@@ -145,7 +155,9 @@ export function useStoredState() {
 
   useEffect(() => {
     try {
-      const raw = globalThis.localStorage?.getItem(KEY);
+      const s = storage();
+      const raw = s ? s.getItem(KEY) : null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from localStorage is the intended external-system sync
       if (raw) setState({ ...EMPTY, ...(JSON.parse(raw) as StoredState) });
     } catch {
       // Storage unavailable (e.g. SSR/export) — keep the empty state.
@@ -156,7 +168,8 @@ export function useStoredState() {
   const update = (next: StoredState) => {
     setState(next);
     try {
-      globalThis.localStorage?.setItem(KEY, JSON.stringify(next));
+      const s = storage();
+      if (s) s.setItem(KEY, JSON.stringify(next));
     } catch {
       // Non-fatal: state still works in-memory for this session.
     }
