@@ -13,7 +13,18 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react-native";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  Easing,
+  LayoutAnimation,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  UIManager,
+  View,
+} from "react-native";
 import {
   AppHeader,
   Body,
@@ -51,6 +62,10 @@ const BADGE_ICONS: Record<string, LucideIcon> = {
   legend: Crown,
 };
 
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 export default function RewardsScreen() {
   const { state, update } = useStoredState();
   const points = totalPoints(state);
@@ -62,10 +77,70 @@ export default function RewardsScreen() {
     (c) => longest >= c.threshold && !claimed.includes(c.id),
   ).length;
   const earnedBadges = BADGES.filter((b) => longest >= b.thresholdDays);
+  const [unlockNotice, setUnlockNotice] = useState<string | null>(null);
+  const noticeAnim = useRef(new Animated.Value(0)).current;
+  const cardScales = useRef<Record<string, Animated.Value>>({}).current;
+  const prevLongestRef = useRef<number | null>(null);
 
-  const onClaim = (id: string) => {
+  const triggerNotice = (text: string) => {
+    setUnlockNotice(text);
+    noticeAnim.setValue(0);
+    Animated.timing(noticeAnim, {
+      toValue: 1,
+      duration: 260,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  };
+
+  useEffect(() => {
+    if (!unlockNotice) return;
+    const timer = setTimeout(() => {
+      Animated.timing(noticeAnim, {
+        toValue: 0,
+        duration: 240,
+        useNativeDriver: true,
+      }).start(() => setUnlockNotice(null));
+    }, 3600);
+    return () => clearTimeout(timer);
+  }, [unlockNotice, noticeAnim]);
+
+  useEffect(() => {
+    const prev = prevLongestRef.current;
+    prevLongestRef.current = longest;
+    if (prev === null || longest <= prev) return;
+    const newlyUnlocked = COUPONS.filter((c) => prev < c.threshold && longest >= c.threshold);
+    const newlyEarned = BADGES.filter((b) => prev < b.thresholdDays && longest >= b.thresholdDays);
+    for (const item of [...newlyUnlocked, ...newlyEarned]) {
+      if (!cardScales[item.id]) cardScales[item.id] = new Animated.Value(1);
+      cardScales[item.id].setValue(0.92);
+      Animated.spring(cardScales[item.id], {
+        toValue: 1,
+        useNativeDriver: true,
+        speed: 14,
+        bounciness: 14,
+      }).start();
+    }
+    if (newlyUnlocked.length > 0) {
+      triggerNotice(`Reward unlocked: ${newlyUnlocked[0].title}!`);
+    } else if (newlyEarned.length > 0) {
+      triggerNotice(`Badge earned: ${newlyEarned[0].title}!`);
+    }
+  }, [longest, cardScales]);
+
+  const onClaim = (id: string, title: string) => {
     if (claimed.includes(id)) return;
+    if (!cardScales[id]) cardScales[id] = new Animated.Value(1);
+    cardScales[id].setValue(0.96);
+    Animated.spring(cardScales[id], {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 16,
+      bounciness: 12,
+    }).start();
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     update({ ...state, claimedCoupons: [...claimed, id] });
+    triggerNotice(`Claimed ${title}`);
   };
 
   return (
@@ -106,56 +181,84 @@ export default function RewardsScreen() {
         </Text>
       </View>
 
+      {unlockNotice ? (
+        <Animated.View
+          style={[
+            styles.noticeBanner,
+            {
+              opacity: noticeAnim,
+              transform: [
+                {
+                  translateY: noticeAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [-6, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          <Gift size={15} color="#101800" />
+          <Text style={styles.noticeText}>{unlockNotice}</Text>
+        </Animated.View>
+      ) : null}
+
       {COUPONS.map((coupon) => {
         const unlocked = longest >= coupon.threshold;
         const isClaimed = claimed.includes(coupon.id);
         const Icon = coupon.Icon;
+        if (!cardScales[coupon.id]) cardScales[coupon.id] = new Animated.Value(1);
         return (
-          <Card key={coupon.id} style={unlocked ? styles.unlockedCard : undefined}>
-            <View style={styles.couponTop}>
-              <View style={[styles.couponIconBox, unlocked && styles.couponIconBoxAccent]}>
-                <Icon size={22} color={unlocked ? "#101800" : COLORS.secondary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.couponTitle}>{coupon.title}</Text>
-                <Text style={styles.couponSub}>
-                  {unlocked
-                    ? `Unlocked at ${coupon.threshold}-day streak`
-                    : `${coupon.threshold - longest} more day${coupon.threshold - longest === 1 ? "" : "s"} (${coupon.threshold}-day streak)`}
-                </Text>
+          <Animated.View
+            key={coupon.id}
+            style={{ transform: [{ scale: cardScales[coupon.id] }] }}
+          >
+            <Card style={unlocked ? styles.unlockedCard : undefined}>
+              <View style={styles.couponTop}>
+                <View style={[styles.couponIconBox, unlocked && styles.couponIconBoxAccent]}>
+                  <Icon size={22} color={unlocked ? "#101800" : COLORS.secondary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.couponTitle}>{coupon.title}</Text>
+                  <Text style={styles.couponSub}>
+                    {unlocked
+                      ? `Unlocked at ${coupon.threshold}-day streak`
+                      : `${coupon.threshold - longest} more day${coupon.threshold - longest === 1 ? "" : "s"} (${coupon.threshold}-day streak)`}
+                  </Text>
+                </View>
+                {unlocked ? (
+                  <View style={styles.unlockedPill}>
+                    <Text style={styles.unlockedPillText}>Unlocked</Text>
+                  </View>
+                ) : (
+                  <Lock size={18} color={COLORS.secondary} />
+                )}
               </View>
               {unlocked ? (
-                <View style={styles.unlockedPill}>
-                  <Text style={styles.unlockedPillText}>Unlocked</Text>
-                </View>
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: isClaimed }}
+                    disabled={isClaimed}
+                    onPress={() => onClaim(coupon.id, coupon.title)}
+                    style={[styles.claimButton, isClaimed && styles.claimButtonDone]}
+                  >
+                    <Text style={styles.claimButtonText}>
+                      {isClaimed ? "Placeholder claimed" : coupon.claimLabel}
+                    </Text>
+                  </Pressable>
+                  {isClaimed ? (
+                    <Text style={styles.placeholderNote}>
+                      Placeholder only — no code was issued. Real codes are not part of
+                      this prototype.
+                    </Text>
+                  ) : null}
+                </>
               ) : (
-                <Lock size={18} color={COLORS.secondary} />
+                <ProgressBar value={longest / coupon.threshold} />
               )}
-            </View>
-            {unlocked ? (
-              <>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: isClaimed }}
-                  disabled={isClaimed}
-                  onPress={() => onClaim(coupon.id)}
-                  style={[styles.claimButton, isClaimed && styles.claimButtonDone]}
-                >
-                  <Text style={styles.claimButtonText}>
-                    {isClaimed ? "Placeholder claimed" : coupon.claimLabel}
-                  </Text>
-                </Pressable>
-                {isClaimed ? (
-                  <Text style={styles.placeholderNote}>
-                    Placeholder only — no code was issued. Real codes are not part of
-                    this prototype.
-                  </Text>
-                ) : null}
-              </>
-            ) : (
-              <ProgressBar value={longest / coupon.threshold} />
-            )}
-          </Card>
+            </Card>
+          </Animated.View>
         );
       })}
 
@@ -172,8 +275,12 @@ export default function RewardsScreen() {
         {BADGES.map((badge) => {
           const earned = longest >= badge.thresholdDays;
           const Icon = BADGE_ICONS[badge.id] ?? Flag;
+          if (!cardScales[badge.id]) cardScales[badge.id] = new Animated.Value(1);
           return (
-            <View key={badge.id} style={styles.gridItem}>
+            <Animated.View
+              key={badge.id}
+              style={[styles.gridItem, { transform: [{ scale: cardScales[badge.id] }] }]}
+            >
               <Card style={[styles.badgeCard, earned ? styles.earnedCard : styles.lockedCard]}>
                 <View style={[styles.badgeIconCircle, earned && styles.badgeIconCircleEarned]}>
                   <Icon size={18} color={earned ? "#101800" : COLORS.secondary} />
@@ -184,7 +291,7 @@ export default function RewardsScreen() {
                 </Text>
                 {!earned ? <ProgressBar value={longest / badge.thresholdDays} /> : null}
               </Card>
-            </View>
+            </Animated.View>
           );
         })}
       </View>
@@ -211,6 +318,16 @@ const styles = StyleSheet.create({
   sectionTitle: { color: COLORS.text, fontSize: 20, fontWeight: "800" },
   readyText: { color: COLORS.accent, fontSize: 12, fontWeight: "800", flexShrink: 1, textAlign: "right" },
   readyTextMuted: { color: COLORS.secondary, fontWeight: "600" },
+  noticeBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: COLORS.accent,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+  noticeText: { color: "#101800", fontSize: 13, fontWeight: "800", flex: 1 },
   couponTop: { flexDirection: "row", alignItems: "center", gap: 14 },
   couponIconBox: {
     width: 52,

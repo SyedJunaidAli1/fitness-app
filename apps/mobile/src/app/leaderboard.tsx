@@ -10,8 +10,18 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  LayoutAnimation,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  UIManager,
+  View,
+} from "react-native";
 import {
   AppHeader,
   Body,
@@ -61,6 +71,10 @@ const TIERS: { days: number; label: string; Icon: LucideIcon }[] = [
 
 const COMEBACK_COLOR = "#E8B93C";
 
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 function tierFor(streak: number, total: number): Tier {
   if (streak >= 100) return { label: "Legend 100d", Icon: Trophy, color: COLORS.accent };
   if (streak >= 30) return { label: "Iron 30d", Icon: Crown, color: COLORS.accent };
@@ -96,6 +110,11 @@ export default function LeaderboardScreen() {
   const [showTiers, setShowTiers] = useState(false);
   const [cheered, setCheered] = useState<Set<string>>(new Set());
   const [inviteSent, setInviteSent] = useState(false);
+  const [rankDelta, setRankDelta] = useState<number | null>(null);
+  const prevRankRef = useRef<number | null>(null);
+  const youScale = useRef(new Animated.Value(1)).current;
+  const rankBadgeAnim = useRef(new Animated.Value(0)).current;
+  const cheerScales = useRef<Record<string, Animated.Value>>({}).current;
 
   const guestId = state.guestId;
 
@@ -159,6 +178,40 @@ export default function LeaderboardScreen() {
 
   const yourRank = rows.findIndex((r) => r.you) + 1;
 
+  useEffect(() => {
+    const prev = prevRankRef.current;
+    prevRankRef.current = yourRank;
+    if (prev === null || prev === yourRank) return;
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (yourRank < prev) {
+      const gained = prev - yourRank;
+      setRankDelta(gained);
+      youScale.setValue(0.96);
+      rankBadgeAnim.setValue(0);
+      Animated.parallel([
+        Animated.spring(youScale, {
+          toValue: 1,
+          useNativeDriver: true,
+          speed: 14,
+          bounciness: 12,
+        }),
+        Animated.timing(rankBadgeAnim, {
+          toValue: 1,
+          duration: 280,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      const timer = setTimeout(() => {
+        Animated.timing(rankBadgeAnim, {
+          toValue: 0,
+          duration: 250,
+          useNativeDriver: true,
+        }).start(() => setRankDelta(null));
+      }, 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [yourRank, youScale, rankBadgeAnim]);
+
   const onSendFriend = async () => {
     if (!guestId || friendName.trim().length < 2) return;
     const data = await sendFriendRequest(guestId, friendName.trim());
@@ -211,6 +264,16 @@ export default function LeaderboardScreen() {
   };
 
   const toggleCheer = (name: string) => {
+    if (!cheerScales[name]) cheerScales[name] = new Animated.Value(1);
+    const scale = cheerScales[name];
+    scale.setValue(0.86);
+    Animated.spring(scale, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 20,
+      bounciness: 12,
+    }).start();
+
     setCheered((prev) => {
       const next = new Set(prev);
       if (next.has(name)) next.delete(name);
@@ -248,7 +311,10 @@ export default function LeaderboardScreen() {
         </View>
         <Pressable
           accessibilityRole="button"
-          onPress={() => setShowTiers((v) => !v)}
+          onPress={() => {
+            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+            setShowTiers((v) => !v);
+          }}
           style={styles.tiersPill}
         >
           <Medal size={15} color={COLORS.accent} />
@@ -287,63 +353,76 @@ export default function LeaderboardScreen() {
         const highlightAvatar = i === 0 || row.you;
         const isNudge = !row.you && row.streak <= 1;
         const acted = cheered.has(row.name);
+        if (!cheerScales[row.name]) cheerScales[row.name] = new Animated.Value(1);
         return (
-          <Card key={`${row.name}-${i}`} style={[styles.squadRow, (i === 0 || row.you) && styles.youCard]}>
-            <Text
-              style={[
-                styles.rank,
-                (i === 0 || row.you) && styles.rankAccent,
-              ]}
-            >
-              {i + 1}
-            </Text>
-            <View style={[styles.avatar, highlightAvatar && styles.avatarAccent]}>
-              <Text style={[styles.avatarText, highlightAvatar && styles.avatarTextAccent]}>
-                {initials(row.name)}
-              </Text>
-            </View>
-            <View style={{ flex: 1, gap: 5 }}>
-              <View style={styles.nameRow}>
-                <Text style={styles.rowName} numberOfLines={1}>
-                  {row.you ? (state.username ?? "You") : row.name.replace(" (sample)", "")}
-                </Text>
-                {row.streak > 0 ? <View style={styles.activeDot} /> : null}
-              </View>
-              <View style={styles.tierPill}>
-                <TierIcon size={11} color={tier.color} />
-                <Text style={[styles.tierPillText, { color: tier.color }]}>{tier.label}</Text>
-              </View>
-            </View>
-            <View style={styles.streakCol}>
-              <Text style={[styles.streakBig, row.you && styles.streakBigYou]}>
-                {row.streak}d
-              </Text>
-              {next ? (
-                <Text style={styles.nextTierText}>
-                  {next.daysLeft}d to {next.label}
-                </Text>
-              ) : null}
-            </View>
-            {!row.you ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => toggleCheer(row.name)}
+          <Animated.View
+            key={row.you ? "you-row" : row.name}
+            style={row.you ? { transform: [{ scale: youScale }] } : undefined}
+          >
+            <Card style={[styles.squadRow, (i === 0 || row.you) && styles.youCard]}>
+              <Text
                 style={[
-                  styles.actionPill,
-                  (i === 0 || acted || isNudge) && styles.actionPillAccent,
+                  styles.rank,
+                  (i === 0 || row.you) && styles.rankAccent,
                 ]}
               >
-                <Text
-                  style={[
-                    styles.actionPillText,
-                    (i === 0 || acted || isNudge) && styles.actionPillTextAccent,
-                  ]}
-                >
-                  {acted ? (isNudge ? "Nudged" : "Cheered") : isNudge ? "Nudge" : "Cheer"}
+                {i + 1}
+              </Text>
+              <View style={[styles.avatar, highlightAvatar && styles.avatarAccent]}>
+                <Text style={[styles.avatarText, highlightAvatar && styles.avatarTextAccent]}>
+                  {initials(row.name)}
                 </Text>
-              </Pressable>
-            ) : null}
-          </Card>
+              </View>
+              <View style={{ flex: 1, gap: 5 }}>
+                <View style={styles.nameRow}>
+                  <Text style={styles.rowName} numberOfLines={1}>
+                    {row.you ? (state.username ?? "You") : row.name.replace(" (sample)", "")}
+                  </Text>
+                  {row.streak > 0 ? <View style={styles.activeDot} /> : null}
+                  {row.you && rankDelta ? (
+                    <Animated.View style={[styles.rankUpPill, { opacity: rankBadgeAnim }]}>
+                      <Text style={styles.rankUpText}>↑ {rankDelta}</Text>
+                    </Animated.View>
+                  ) : null}
+                </View>
+                <View style={styles.tierPill}>
+                  <TierIcon size={11} color={tier.color} />
+                  <Text style={[styles.tierPillText, { color: tier.color }]}>{tier.label}</Text>
+                </View>
+              </View>
+              <View style={styles.streakCol}>
+                <Text style={[styles.streakBig, row.you && styles.streakBigYou]}>
+                  {row.streak}d
+                </Text>
+                {next ? (
+                  <Text style={styles.nextTierText}>
+                    {next.daysLeft}d to {next.label}
+                  </Text>
+                ) : null}
+              </View>
+              {!row.you ? (
+                <Animated.View style={{ transform: [{ scale: cheerScales[row.name] }] }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => toggleCheer(row.name)}
+                    style={[
+                      styles.actionPill,
+                      (i === 0 || acted || isNudge) && styles.actionPillAccent,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.actionPillText,
+                        (i === 0 || acted || isNudge) && styles.actionPillTextAccent,
+                      ]}
+                    >
+                      {acted ? (isNudge ? "Nudged" : "Cheered") : isNudge ? "Nudge" : "Cheer"}
+                    </Text>
+                  </Pressable>
+                </Animated.View>
+              ) : null}
+            </Card>
+          </Animated.View>
         );
       })}
 
@@ -558,6 +637,15 @@ const styles = StyleSheet.create({
   avatarTextAccent: { color: "#101800" },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   activeDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.accent },
+  rankUpPill: {
+    backgroundColor: "rgba(183,255,0,0.16)",
+    borderColor: COLORS.accent,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+  },
+  rankUpText: { color: COLORS.accent, fontSize: 10, fontWeight: "800" },
   tierPill: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,7 +1,8 @@
 import {
-  ArrowUp,
+  Activity,
   Check,
   Clock,
+  Dumbbell,
   Flame,
   Footprints,
   Mountain,
@@ -15,11 +16,16 @@ import {
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
+  Animated,
+  Easing,
+  LayoutAnimation,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
+  UIManager,
   View,
   type ScrollViewInstance,
 } from "react-native";
@@ -63,15 +69,30 @@ import {
 
 const GOALS = ["Build a habit", "Get stronger", "Feel energetic", "Have fun with friends"];
 
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 const EXERCISE_ICONS: Record<string, LucideIcon> = {
-  "push-up": ArrowUp,
+  "push-up": Dumbbell,
   squat: PersonStanding,
-  "glute-bridge": ArrowUp,
+  "glute-bridge": Activity,
   "bird-dog": Wind,
   plank: Timer,
   lunges: Footprints,
   "mountain-climbers": Mountain,
   burpees: Zap,
+};
+
+const QUICK_SUBTITLE: Record<string, string> = {
+  "push-up": "No equipment",
+  squat: "Beginner flow",
+  "glute-bridge": "Lower body",
+  "bird-dog": "Beginner flow",
+  plank: "Core starter",
+  lunges: "Outdoor or indoor",
+  "mountain-climbers": "Cardio burst",
+  burpees: "Full body",
 };
 
 function initials(name: string): string {
@@ -93,9 +114,15 @@ export default function HomeScreen() {
   const [showPlan, setShowPlan] = useState(false);
   const [previewBroken, setPreviewBroken] = useState(false);
   const [inviteSent, setInviteSent] = useState(false);
+  const [streakBanner, setStreakBanner] = useState<string | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const planY = useRef(0);
   const pendingScroll = useRef(false);
+  const flameScale = useRef(new Animated.Value(1)).current;
+  const todayCircleScale = useRef(new Animated.Value(1)).current;
+  const bannerAnim = useRef(new Animated.Value(0)).current;
+  const prevStreakRef = useRef<number | null>(null);
+  const prevAllDoneRef = useRef<boolean | null>(null);
   const [squad, setSquad] = useState<{ moved: number; total: number; names: string[] }>({
     moved: DEMO_FRIENDS.filter((f) => f.currentStreak >= 1).length,
     total: DEMO_FRIENDS.length,
@@ -143,6 +170,77 @@ export default function HomeScreen() {
       cancelled = true;
     };
   }, [state.guestId]);
+
+  const streaks = computeStreaks(state.completedDays);
+  const planForEffect = state.prefs ? plannedExercises(state.prefs) : [];
+  const doneTodayForEffect = new Set(state.completions[todayKey()] ?? []);
+  const allDoneForEffect =
+    state.prefs != null &&
+    planForEffect.length > 0 &&
+    planForEffect.every((e) => doneTodayForEffect.has(e.id));
+
+  useEffect(() => {
+    if (!loaded || !state.prefs) return;
+    const prevStreak = prevStreakRef.current;
+    const prevAllDone = prevAllDoneRef.current;
+    prevStreakRef.current = streaks.current;
+    prevAllDoneRef.current = allDoneForEffect;
+
+    if (prevStreak === null || prevAllDone === null) return;
+
+    const streakIncreased = streaks.current > prevStreak;
+    const justFinishedPlan = !prevAllDone && allDoneForEffect;
+
+    if (streakIncreased || justFinishedPlan) {
+      flameScale.setValue(0.8);
+      todayCircleScale.setValue(0.72);
+      bannerAnim.setValue(0);
+
+      Animated.parallel([
+        Animated.spring(flameScale, {
+          toValue: 1,
+          useNativeDriver: true,
+          speed: 14,
+          bounciness: 14,
+        }),
+        Animated.spring(todayCircleScale, {
+          toValue: 1,
+          useNativeDriver: true,
+          speed: 16,
+          bounciness: 14,
+        }),
+        Animated.timing(bannerAnim, {
+          toValue: 1,
+          duration: 280,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start();
+
+      setStreakBanner(
+        streakIncreased
+          ? `Streak extended — ${streaks.current} day${streaks.current === 1 ? "" : "s"} strong!`
+          : "Today's flow complete — nice work!",
+      );
+
+      const timer = setTimeout(() => {
+        Animated.timing(bannerAnim, {
+          toValue: 0,
+          duration: 250,
+          useNativeDriver: true,
+        }).start(() => setStreakBanner(null));
+      }, 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [
+    loaded,
+    state.prefs,
+    streaks.current,
+    allDoneForEffect,
+    flameScale,
+    todayCircleScale,
+    bannerAnim,
+  ]);
 
   if (!loaded) {
     return (
@@ -233,11 +331,10 @@ export default function HomeScreen() {
   }
 
   const prefs = state.prefs;
-  const plan = plannedExercises(prefs);
-  const doneToday = new Set(state.completions[todayKey()] ?? []);
+  const plan = planForEffect;
+  const doneToday = doneTodayForEffect;
   const doneCount = plan.filter((e) => doneToday.has(e.id)).length;
-  const allDone = doneCount === plan.length;
-  const streaks = computeStreaks(state.completedDays);
+  const allDone = allDoneForEffect;
   const displayStreak = previewBroken ? 0 : streaks.current;
   const now = new Date();
   const nowTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
@@ -279,8 +376,9 @@ export default function HomeScreen() {
   };
 
   const quickRow = (exercise: Exercise) => {
-    const Icon = EXERCISE_ICONS[exercise.id] ?? ArrowUp;
+    const Icon = EXERCISE_ICONS[exercise.id] ?? Dumbbell;
     const done = doneToday.has(exercise.id);
+    const subtitle = QUICK_SUBTITLE[exercise.id] ?? LEVEL_LABEL[exercise.level];
     return (
       <View key={exercise.id} style={[styles.quickCard, done && styles.quickCardDone]}>
         <Pressable
@@ -288,10 +386,10 @@ export default function HomeScreen() {
           onPress={() => toggleAndSync(exercise.id)}
           style={styles.quickMain}
         >
-          <View style={styles.quickIconBox}>
-            <Icon size={20} color={COLORS.accent} />
+          <View style={[styles.quickIconBox, done && styles.quickIconBoxDone]}>
+            <Icon size={22} color={COLORS.accent} strokeWidth={2.2} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={styles.quickTextCol}>
             <View style={styles.quickNameRow}>
               <Text style={styles.quickName} numberOfLines={1}>
                 {exercise.name}
@@ -302,8 +400,8 @@ export default function HomeScreen() {
                 </View>
               ) : null}
             </View>
-            <Text style={styles.quickMeta}>
-              {exercise.minutes} min • {LEVEL_LABEL[exercise.level]}
+            <Text style={styles.quickMeta} numberOfLines={1}>
+              {exercise.minutes} min • {subtitle}
             </Text>
           </View>
         </Pressable>
@@ -311,9 +409,13 @@ export default function HomeScreen() {
           accessibilityRole="button"
           accessibilityLabel={`Watch ${exercise.name} tutorial`}
           onPress={() => Linking.openURL(exercise.url)}
-          style={styles.playCircle}
+          style={[styles.playCircle, done && styles.playCircleDone]}
         >
-          <Play size={14} color={done ? COLORS.accent : COLORS.secondary} />
+          <Play
+            size={14}
+            color={done ? COLORS.accent : COLORS.secondary}
+            style={styles.playIcon}
+          />
         </Pressable>
       </View>
     );
@@ -325,6 +427,7 @@ export default function HomeScreen() {
       scrollRef.current?.scrollTo({ y: Math.max(0, planY.current - 10), animated: true });
       return;
     }
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     pendingScroll.current = true;
     setShowPlan(true);
   };
@@ -347,10 +450,32 @@ export default function HomeScreen() {
               {prefs.minutes} minutes is enough to keep it alive.
             </Text>
           </View>
-          <View style={styles.flameBox}>
+          <Animated.View style={[styles.flameBox, { transform: [{ scale: flameScale }] }]}>
             <Flame size={26} color={COLORS.accent} />
-          </View>
+          </Animated.View>
         </View>
+
+        {streakBanner ? (
+          <Animated.View
+            style={[
+              styles.streakCelebrateBanner,
+              {
+                opacity: bannerAnim,
+                transform: [
+                  {
+                    translateY: bannerAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [-6, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            <Check size={14} color="#101800" strokeWidth={3} />
+            <Text style={styles.streakCelebrateText}>{streakBanner}</Text>
+          </Animated.View>
+        ) : null}
 
         <View style={styles.weekRow}>
           {weekKeys.map((key, i) => {
@@ -361,9 +486,14 @@ export default function HomeScreen() {
               <View key={key} style={styles.weekCell}>
                 <Text style={styles.weekLabel}>{weekLabels[i]}</Text>
                 {isDone ? (
-                  <View style={styles.weekDone}>
+                  <Animated.View
+                    style={[
+                      styles.weekDone,
+                      isToday && { transform: [{ scale: todayCircleScale }] },
+                    ]}
+                  >
                     <Check size={16} color="#101800" strokeWidth={3} />
-                  </View>
+                  </Animated.View>
                 ) : isToday && !isFuture ? (
                   <View style={styles.weekToday}>
                     <Clock size={15} color={COLORS.accent} />
@@ -469,8 +599,8 @@ export default function HomeScreen() {
         </Card>
       ) : null}
 
-      <SectionHeader title="Quick Exercises" right="Tap a row to log" />
-      {EXERCISES.map(quickRow)}
+      <SectionHeader title="Quick Exercises" right="Tap any to log" />
+      <View style={styles.quickList}>{EXERCISES.map(quickRow)}</View>
 
       <Body>
         Tap a row to log it done; the circle opens a live tutorial. Missed a
@@ -509,6 +639,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
+  },
+  streakCelebrateBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: COLORS.accent,
+    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+  },
+  streakCelebrateText: {
+    color: "#101800",
+    fontSize: 13,
+    fontWeight: "800",
+    flex: 1,
   },
   weekRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 2 },
   weekCell: { alignItems: "center", gap: 7 },
@@ -567,28 +712,35 @@ const styles = StyleSheet.create({
   inviteText: { color: "#101800", fontSize: 13, fontWeight: "800" },
   riskCard: { borderColor: COLORS.accent },
   riskTitle: { color: COLORS.accent, fontSize: 15, fontWeight: "800" },
+  quickList: { gap: 12 },
   quickCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 14,
     backgroundColor: COLORS.card,
-    borderColor: COLORS.border,
+    borderColor: "rgba(255,255,255,0.08)",
     borderWidth: 1,
     borderRadius: 20,
-    padding: 14,
+    paddingVertical: 15,
+    paddingHorizontal: 15,
   },
   quickCardDone: { borderColor: COLORS.accent },
-  quickMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+  quickMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14 },
   quickIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: "#12160f",
-    borderColor: COLORS.border,
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    backgroundColor: "rgba(183,255,0,0.09)",
+    borderColor: "rgba(183,255,0,0.14)",
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
+  quickIconBoxDone: {
+    backgroundColor: "rgba(183,255,0,0.16)",
+    borderColor: "rgba(183,255,0,0.35)",
+  },
+  quickTextCol: { flex: 1, justifyContent: "center" },
   quickNameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   quickName: { color: COLORS.text, fontSize: 16, fontWeight: "800", flexShrink: 1 },
   doneBadge: {
@@ -599,16 +751,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  quickMeta: { color: COLORS.secondary, fontSize: 13, marginTop: 2 },
+  quickMeta: { color: COLORS.secondary, fontSize: 13, marginTop: 3 },
   playCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: "#12160f",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.04)",
     borderColor: COLORS.border,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
+  playCircleDone: {
+    borderColor: "rgba(183,255,0,0.35)",
+    backgroundColor: "rgba(183,255,0,0.08)",
+  },
+  playIcon: { marginLeft: 2 },
   planBlock: { gap: 12 },
 });
