@@ -1,5 +1,5 @@
 import { Flame, Snowflake } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { ExerciseCard } from "../components/ExerciseCard";
 import {
@@ -13,7 +13,7 @@ import {
   Screen,
   Title,
 } from "../components/ui";
-import { createGuest, createUuid, syncActivity } from "../lib/api";
+import { createGuest, createUuid, fetchActivity, syncActivity } from "../lib/api";
 import { plannedExercises, type Level, type Prefs } from "../lib/fitness";
 import {
   computeStreaks,
@@ -32,6 +32,31 @@ export default function HomeScreen() {
     goal: GOALS[0],
   });
   const [usernameDraft, setUsernameDraft] = useState("");
+
+  // Restore server activities once per guest (e.g. on a new device),
+  // merging them with whatever is already stored locally.
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+  const mergedForRef = useRef<string | null>(null);
+  useEffect(() => {
+    const guestId = state.guestId;
+    if (!guestId || !state.prefs || mergedForRef.current === guestId) return;
+    mergedForRef.current = guestId;
+    fetchActivity(guestId, todayKey()).then((server) => {
+      if (!server) return;
+      const current = stateRef.current;
+      const completions = { ...current.completions };
+      for (const [date, ids] of Object.entries(server.completions)) {
+        completions[date] = [...new Set([...(completions[date] ?? []), ...ids])];
+      }
+      const completedDays = [
+        ...new Set([...current.completedDays, ...server.completedDays]),
+      ].sort();
+      update({ ...current, completions, completedDays });
+    });
+  }, [state.guestId, state.prefs, update]);
 
   if (!loaded) {
     return (
