@@ -1,8 +1,11 @@
+import type { LeaderboardEntry } from "@fitness/shared";
 import { Crown, Medal } from "lucide-react-native";
+import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Body, Card, COLORS, Eyebrow, Screen, Title } from "../components/ui";
+import { fetchLeaderboard } from "../lib/api";
 import { BADGES, DEMO_FRIENDS } from "../lib/fitness";
-import { computeStreaks, useStoredState } from "../lib/store";
+import { computeStreaks, todayKey, useStoredState } from "../lib/store";
 
 interface Row {
   name: string;
@@ -14,16 +17,47 @@ interface Row {
 export default function LeaderboardScreen() {
   const { state } = useStoredState();
   const streaks = computeStreaks(state.completedDays);
+  const [live, setLive] = useState<LeaderboardEntry[] | null>(null);
 
-  const rows: Row[] = [
-    ...DEMO_FRIENDS.map((f) => ({
-      name: f.name,
-      streak: f.currentStreak,
-      total: f.totalDays,
-      you: false,
-    })),
-    { name: "You", streak: streaks.current, total: state.completedDays.length, you: true },
-  ].sort((a, b) => b.streak - a.streak || b.total - a.total);
+  useEffect(() => {
+    let cancelled = false;
+    fetchLeaderboard(todayKey()).then((entries) => {
+      if (!cancelled) setLive(entries);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const usingLive = live != null && live.length > 0;
+  const rows: Row[] = usingLive
+    ? [
+        ...live.map((e) => ({
+          name: e.username,
+          streak: e.currentStreak,
+          total: e.totalDays,
+          you: state.username != null && e.username === state.username,
+        })),
+        ...(state.username && !live.some((e) => e.username === state.username)
+          ? [
+              {
+                name: state.username,
+                streak: streaks.current,
+                total: state.completedDays.length,
+                you: true,
+              },
+            ]
+          : []),
+      ].sort((a, b) => b.streak - a.streak || b.total - a.total)
+    : [
+        ...DEMO_FRIENDS.map((f) => ({
+          name: f.name,
+          streak: f.currentStreak,
+          total: f.totalDays,
+          you: false,
+        })),
+        { name: "You", streak: streaks.current, total: state.completedDays.length, you: true },
+      ].sort((a, b) => b.streak - a.streak || b.total - a.total);
 
   const yourRank = rows.findIndex((r) => r.you) + 1;
   const earnedBadges = BADGES.filter((b) => streaks.longest >= b.thresholdDays);
@@ -33,8 +67,9 @@ export default function LeaderboardScreen() {
       <Eyebrow>FRIENDS LEADERBOARD</Eyebrow>
       <Title>Better together</Title>
       <Body>
-        Ranked by current streak. Demo friends below are sample data — real
-        friend sync arrives with guest accounts.
+        {usingLive
+          ? "Live from the server — ranked by current streak as guests finish workouts."
+          : "Ranked by current streak. Showing sample demo friends until the server leaderboard has players."}
       </Body>
 
       <Card style={styles.heroCard}>

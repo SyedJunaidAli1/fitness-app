@@ -1,6 +1,6 @@
 import { Flame, Snowflake } from "lucide-react-native";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import { ExerciseCard } from "../components/ExerciseCard";
 import {
   Body,
@@ -13,6 +13,7 @@ import {
   Screen,
   Title,
 } from "../components/ui";
+import { createGuest, createUuid, syncActivity } from "../lib/api";
 import { plannedExercises, type Level, type Prefs } from "../lib/fitness";
 import {
   computeStreaks,
@@ -30,6 +31,7 @@ export default function HomeScreen() {
     minutes: 10,
     goal: GOALS[0],
   });
+  const [usernameDraft, setUsernameDraft] = useState("");
 
   if (!loaded) {
     return (
@@ -47,7 +49,21 @@ export default function HomeScreen() {
         <Body>Three quick questions. No account, nothing to install.</Body>
 
         <Card>
-          <Text style={styles.label}>1. Your starting level</Text>
+          <Text style={styles.label}>1. Pick a username for the leaderboard</Text>
+          <TextInput
+            value={usernameDraft}
+            onChangeText={setUsernameDraft}
+            placeholder="e.g. Alex_Moves"
+            placeholderTextColor={COLORS.secondary}
+            autoCapitalize="none"
+            maxLength={24}
+            style={styles.input}
+          />
+          <Body>No password — this creates a guest profile on the server.</Body>
+        </Card>
+
+        <Card>
+          <Text style={styles.label}>2. Your starting level</Text>
           <View style={styles.pills}>
             <Pill title="Beginner" selected={draft.level === 1} onPress={() => setDraft({ ...draft, level: 1 as Level })} />
             <Pill title="Intermediate" selected={draft.level === 2} onPress={() => setDraft({ ...draft, level: 2 as Level })} />
@@ -55,7 +71,7 @@ export default function HomeScreen() {
         </Card>
 
         <Card>
-          <Text style={styles.label}>2. Time you have today</Text>
+          <Text style={styles.label}>3. Time you have today</Text>
           <View style={styles.pills}>
             <Pill title="5 min" selected={draft.minutes === 5} onPress={() => setDraft({ ...draft, minutes: 5 })} />
             <Pill title="10 min" selected={draft.minutes === 10} onPress={() => setDraft({ ...draft, minutes: 10 })} />
@@ -64,7 +80,7 @@ export default function HomeScreen() {
         </Card>
 
         <Card>
-          <Text style={styles.label}>3. What are you aiming for?</Text>
+          <Text style={styles.label}>4. What are you aiming for?</Text>
           <View style={styles.pills}>
             {GOALS.map((goal) => (
               <Pill
@@ -77,7 +93,22 @@ export default function HomeScreen() {
           </View>
         </Card>
 
-        <LimeButton title="Get my plan" onPress={() => update({ ...state, prefs: draft })} />
+        <LimeButton
+          title="Get my plan"
+          disabled={usernameDraft.trim().length < 2}
+          onPress={() => {
+            const guestId = createUuid();
+            const username = usernameDraft.trim();
+            update({ ...state, prefs: draft, guestId, username });
+            void createGuest({
+              id: guestId,
+              username,
+              level: draft.level,
+              minutes: draft.minutes,
+              goal: draft.goal,
+            });
+          }}
+        />
         <Body>All exercises use no equipment, so your living room is enough.</Body>
       </Screen>
     );
@@ -102,6 +133,7 @@ export default function HomeScreen() {
             <Text style={styles.streakLabel}>day streak</Text>
             <Text style={styles.streakSub}>
               Longest: {streaks.longest} · Total days: {state.completedDays.length}
+              {state.username ? ` · ${state.username}` : ""}
             </Text>
           </View>
         </View>
@@ -127,7 +159,14 @@ export default function HomeScreen() {
           key={exercise.id}
           exercise={exercise}
           done={doneToday.has(exercise.id)}
-          onToggle={() => update(toggleExercise(state, exercise.id))}
+          onToggle={() => {
+            const next = toggleExercise(state, exercise.id);
+            update(next);
+            if (state.guestId) {
+              const done = next.completions[todayKey()]?.includes(exercise.id) ?? false;
+              void syncActivity(state.guestId, todayKey(), exercise.id, done);
+            }
+          }}
         />
       ))}
 
@@ -145,6 +184,17 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   label: { color: COLORS.text, fontSize: 15, fontWeight: "800", marginBottom: 8 },
+  input: {
+    backgroundColor: "rgba(255,255,255,0.05)",
+    borderColor: COLORS.border,
+    borderWidth: 1,
+    borderRadius: 12,
+    color: COLORS.text,
+    fontSize: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 8,
+  },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   streakCard: { gap: 12 },
   streakRow: { flexDirection: "row", alignItems: "center", gap: 12 },

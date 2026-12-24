@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { plannedExercises, type Prefs } from "./fitness";
 
 export interface StoredState {
+  /** Server guest identifier (UUID), created at onboarding when online. */
+  guestId: string | null;
+  username: string | null;
   prefs: Prefs | null;
   /** dateKey -> exercise ids completed that day */
   completions: Record<string, string[]>;
@@ -11,6 +14,8 @@ export interface StoredState {
 }
 
 const EMPTY: StoredState = {
+  guestId: null,
+  username: null,
   prefs: null,
   completions: {},
   completedDays: [],

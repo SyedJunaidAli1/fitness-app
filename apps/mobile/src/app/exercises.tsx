@@ -2,6 +2,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { ExerciseCard } from "../components/ExerciseCard";
 import { Body, Eyebrow, Pill, Screen, Title } from "../components/ui";
+import { syncActivity } from "../lib/api";
 import { EXERCISES } from "../lib/fitness";
 import { todayKey, toggleExercise, useStoredState } from "../lib/store";
 
@@ -45,7 +46,14 @@ export default function ExercisesScreen() {
           key={exercise.id}
           exercise={exercise}
           done={doneToday.has(exercise.id)}
-          onToggle={() => update(toggleExercise(state, exercise.id))}
+          onToggle={() => {
+            const next = toggleExercise(state, exercise.id);
+            update(next);
+            if (state.guestId) {
+              const done = next.completions[todayKey()]?.includes(exercise.id) ?? false;
+              void syncActivity(state.guestId, todayKey(), exercise.id, done);
+            }
+          }}
         />
       ))}
 
