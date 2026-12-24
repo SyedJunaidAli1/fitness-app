@@ -1,93 +1,239 @@
-import { Gauge, Gift, Lock } from "lucide-react-native";
-import { StyleSheet, Text, View } from "react-native";
-import { Body, Card, COLORS, Eyebrow, ProgressBar, Screen, Title } from "../components/ui";
-import { REWARDS } from "../lib/fitness";
-import { levelInfo, totalPoints, useStoredState } from "../lib/store";
+import {
+  CalendarCheck,
+  Coffee,
+  Crown,
+  Flag,
+  Footprints,
+  Gauge,
+  Gift,
+  Lock,
+  Shield,
+  ShoppingBag,
+  Trophy,
+  Zap,
+  type LucideIcon,
+} from "lucide-react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  AppHeader,
+  Body,
+  Card,
+  COLORS,
+  Eyebrow,
+  ProgressBar,
+  Screen,
+  SectionHeader,
+  StreakPill,
+  Title,
+} from "../components/ui";
+import { BADGES } from "../lib/fitness";
+import { computeStreaks, levelInfo, totalPoints, useStoredState } from "../lib/store";
+
+/** Placeholder coupons only — tapping Claim never reveals a real code. */
+const COUPONS: {
+  id: string;
+  title: string;
+  threshold: number;
+  Icon: LucideIcon;
+  claimLabel: string;
+}[] = [
+  { id: "amazon", title: "Amazon ₹250 Gift Card", threshold: 10, Icon: ShoppingBag, claimLabel: "Claim Amazon Code" },
+  { id: "starbucks", title: "Starbucks Free Cold Brew", threshold: 7, Icon: Coffee, claimLabel: "Claim Coffee Voucher" },
+  { id: "nike", title: "Nike 15% Off Gear", threshold: 14, Icon: Footprints, claimLabel: "Claim Discount" },
+];
+
+const BADGE_ICONS: Record<string, LucideIcon> = {
+  "first-step": Flag,
+  "three-day": CalendarCheck,
+  "week-warrior": Zap,
+  consistent: Trophy,
+  unstoppable: Shield,
+  legend: Crown,
+};
 
 export default function RewardsScreen() {
   const { state } = useStoredState();
+  const [claimed, setClaimed] = useState<Set<string>>(new Set());
   const points = totalPoints(state);
-  const next = REWARDS.find((r) => points < r.points);
   const level = levelInfo(points);
+  const streaks = computeStreaks(state.completedDays);
+  const longest = streaks.longest;
+  const readyCount = COUPONS.filter((c) => longest >= c.threshold).length;
+  const earnedBadges = BADGES.filter((b) => longest >= b.thresholdDays);
+
+  const onClaim = (id: string) => {
+    setClaimed((prev) => new Set(prev).add(id));
+  };
 
   return (
     <Screen>
-      <Eyebrow>REWARDS</Eyebrow>
-      <Title>Points for showing up</Title>
-      <Body>Every finished exercise earns 10 points. Every completed day earns 25 more.</Body>
+      <AppHeader right={<StreakPill days={streaks.current} />} />
+      <Eyebrow>EFFORT FEELS WORTHWHILE</Eyebrow>
+      <Title>Rewards & Coupons</Title>
 
       <Card style={styles.heroCard}>
-        <Gift size={26} color={COLORS.accent} />
-        <View>
-          <Text style={styles.pointsNumber}>{points}</Text>
-          <Text style={styles.pointsLabel}>points</Text>
+        <View style={styles.pointsBlock}>
+          <Gift size={22} color={COLORS.accent} />
+          <View>
+            <Text style={styles.pointsNumber}>{points}</Text>
+            <Text style={styles.pointsLabel}>points</Text>
+          </View>
         </View>
-      </Card>
-
-      <Card style={styles.heroCard}>
-        <Gauge size={26} color={COLORS.accent} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.nextTitle}>Level {level.level}</Text>
+        <View style={styles.divider} />
+        <View style={{ flex: 1, gap: 6 }}>
+          <View style={styles.levelRow}>
+            <Gauge size={16} color={COLORS.accent} />
+            <Text style={styles.nextTitle}>Level {level.level}</Text>
+          </View>
           <ProgressBar value={level.progress} />
-          <Text style={styles.nextSub}>{level.pointsToNext} points to level {level.level + 1}</Text>
+          <Text style={styles.nextSub}>
+            {level.pointsToNext} pts to level {level.level + 1}
+          </Text>
         </View>
       </Card>
 
-      {next ? (
-        <Card>
-          <Text style={styles.nextTitle}>Next up: {next.title}</Text>
-          <ProgressBar value={points / next.points} />
-          <Text style={styles.nextSub}>
-            {next.points - points} more points to unlock ({next.points} total)
-          </Text>
-        </Card>
-      ) : (
-        <Card>
-          <Text style={styles.nextTitle}>Every reward unlocked — nice.</Text>
-        </Card>
-      )}
+      <View style={styles.sectionRow}>
+        <Text style={styles.sectionTitle}>Streak Coupons</Text>
+        <Text style={styles.readyText}>{readyCount} Ready to claim</Text>
+      </View>
 
-      {REWARDS.map((reward) => {
-        const unlocked = points >= reward.points;
+      {COUPONS.map((coupon) => {
+        const unlocked = longest >= coupon.threshold;
+        const isClaimed = claimed.has(coupon.id);
+        const Icon = coupon.Icon;
         return (
-          <Card key={reward.id} style={unlocked ? styles.unlockedCard : styles.lockedCard}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.rewardName}>{reward.title}</Text>
+          <Card key={coupon.id} style={unlocked ? styles.unlockedCard : undefined}>
+            <View style={styles.couponTop}>
+              <View style={[styles.couponIconBox, unlocked && styles.couponIconBoxAccent]}>
+                <Icon size={22} color={unlocked ? "#101800" : COLORS.secondary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.couponTitle}>{coupon.title}</Text>
+                <Text style={styles.couponSub}>
+                  {unlocked
+                    ? `Unlocked at ${coupon.threshold}-day streak`
+                    : `${coupon.threshold - longest} more day${coupon.threshold - longest === 1 ? "" : "s"} (${coupon.threshold}-day streak)`}
+                </Text>
+              </View>
               {unlocked ? (
-                <Text style={styles.unlockedText}>Unlocked</Text>
-              ) : (
-                <View style={styles.lockRow}>
-                  <Lock size={13} color={COLORS.secondary} />
-                  <Text style={styles.lockedText}>{reward.points} pts</Text>
+                <View style={styles.unlockedPill}>
+                  <Text style={styles.unlockedPillText}>Unlocked</Text>
                 </View>
+              ) : (
+                <Lock size={18} color={COLORS.secondary} />
               )}
             </View>
-            <Text style={styles.rewardDesc}>{reward.description}</Text>
+            {unlocked ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => onClaim(coupon.id)}
+                style={[styles.claimButton, isClaimed && styles.claimButtonDone]}
+              >
+                <Text style={styles.claimButtonText}>
+                  {isClaimed ? "Placeholder claimed" : coupon.claimLabel}
+                </Text>
+              </Pressable>
+            ) : (
+              <ProgressBar value={longest / coupon.threshold} />
+            )}
           </Card>
         );
       })}
 
       <Body>
-        Prototype rewards are unlockable demos — no real coupon codes are issued
-        yet. Partner coupons (e.g. shopping, music, food) come after the guest
-        backend exists, with codes delivered server-side.
+        Coupons are placeholders — claiming one only marks it claimed here; no
+        real discount codes are issued in this prototype. Points come from
+        finished exercises (10) and completed days (25).
       </Body>
+
+      <SectionHeader
+        title="Achievements"
+        right={`${earnedBadges.length} / ${BADGES.length} earned`}
+      />
+      <View style={styles.grid}>
+        {BADGES.map((badge) => {
+          const earned = longest >= badge.thresholdDays;
+          const Icon = BADGE_ICONS[badge.id] ?? Flag;
+          return (
+            <View key={badge.id} style={styles.gridItem}>
+              <Card style={earned ? styles.earnedCard : styles.lockedCard}>
+                <View style={[styles.badgeIconCircle, earned && styles.badgeIconCircleEarned]}>
+                  <Icon size={18} color={earned ? "#101800" : COLORS.secondary} />
+                </View>
+                <Text style={styles.badgeName}>{badge.title}</Text>
+                <Text style={styles.badgeSub}>
+                  {earned ? badge.description : `${longest} / ${badge.thresholdDays} days`}
+                </Text>
+                {!earned ? <ProgressBar value={longest / badge.thresholdDays} /> : null}
+              </Card>
+            </View>
+          );
+        })}
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  heroCard: { flexDirection: "row", alignItems: "center", gap: 14 },
-  pointsNumber: { color: COLORS.text, fontSize: 36, fontWeight: "800" },
-  pointsLabel: { color: COLORS.secondary, fontSize: 13, fontWeight: "700" },
+  heroCard: { flexDirection: "row", alignItems: "center", gap: 16 },
+  pointsBlock: { flexDirection: "row", alignItems: "center", gap: 10 },
+  pointsNumber: { color: COLORS.text, fontSize: 30, fontWeight: "800" },
+  pointsLabel: { color: COLORS.secondary, fontSize: 12, fontWeight: "700" },
+  divider: { width: 1, alignSelf: "stretch", backgroundColor: COLORS.border },
+  levelRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   nextTitle: { color: COLORS.text, fontSize: 15, fontWeight: "800" },
-  nextSub: { color: COLORS.secondary, fontSize: 13 },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  rewardName: { color: COLORS.text, fontSize: 15, fontWeight: "800" },
-  rewardDesc: { color: COLORS.secondary, fontSize: 13, marginTop: 2 },
-  unlockedText: { color: COLORS.accent, fontSize: 12, fontWeight: "800" },
-  lockedText: { color: COLORS.secondary, fontSize: 12, fontWeight: "700" },
-  lockRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  lockedCard: { opacity: 0.6 },
+  nextSub: { color: COLORS.secondary, fontSize: 12 },
+  sectionRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    marginTop: 6,
+  },
+  sectionTitle: { color: COLORS.text, fontSize: 20, fontWeight: "800" },
+  readyText: { color: COLORS.accent, fontSize: 12, fontWeight: "800" },
+  couponTop: { flexDirection: "row", alignItems: "center", gap: 14 },
+  couponIconBox: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: "#151a14",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  couponIconBoxAccent: { backgroundColor: COLORS.accent },
+  couponTitle: { color: COLORS.text, fontSize: 16, fontWeight: "800", lineHeight: 21 },
+  couponSub: { color: COLORS.secondary, fontSize: 13, marginTop: 3 },
+  unlockedPill: {
+    backgroundColor: "#35d07f",
+    borderRadius: 999,
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+  },
+  unlockedPillText: { color: "#06281a", fontSize: 11, fontWeight: "800" },
   unlockedCard: { borderColor: COLORS.accent },
+  claimButton: {
+    backgroundColor: COLORS.accent,
+    borderRadius: 14,
+    paddingVertical: 15,
+    alignItems: "center",
+    marginTop: 6,
+  },
+  claimButtonDone: { opacity: 0.55 },
+  claimButtonText: { color: "#101800", fontSize: 15, fontWeight: "800" },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  gridItem: { width: "48%", flexGrow: 1 },
+  lockedCard: { opacity: 0.75 },
+  earnedCard: { borderColor: COLORS.accent },
+  badgeIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#151a14",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeIconCircleEarned: { backgroundColor: COLORS.accent },
+  badgeName: { color: COLORS.text, fontSize: 15, fontWeight: "800", marginTop: 2 },
+  badgeSub: { color: COLORS.secondary, fontSize: 12, lineHeight: 17 },
 });

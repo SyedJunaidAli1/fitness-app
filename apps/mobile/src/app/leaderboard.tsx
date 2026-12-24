@@ -1,8 +1,18 @@
 import type { ChallengeEntry, FriendsResponse, LeaderboardEntry } from "@fitness/shared";
-import { Crown, Medal, Swords, UserPlus } from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
 import {
+  Crown,
+  Medal,
+  RotateCcw,
+  Sparkles,
+  Swords,
+  UserPlus,
+  Zap,
+  type LucideIcon,
+} from "lucide-react-native";
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  AppHeader,
   Body,
   Card,
   COLORS,
@@ -12,6 +22,7 @@ import {
   Pill,
   ProgressBar,
   Screen,
+  StreakPill,
   Title,
 } from "../components/ui";
 import {
@@ -33,6 +44,40 @@ interface Row {
   you: boolean;
 }
 
+interface Tier {
+  label: string;
+  Icon: LucideIcon;
+  color: string;
+}
+
+const TIERS: { days: number; label: string; Icon: LucideIcon }[] = [
+  { days: 7, label: "Starter", Icon: Zap },
+  { days: 14, label: "Spark", Icon: Sparkles },
+  { days: 30, label: "Iron", Icon: Crown },
+  { days: 100, label: "Legend", Icon: Crown },
+];
+
+function tierFor(streak: number, total: number): Tier {
+  if (streak >= 30) return { label: "Iron 30d", Icon: Crown, color: COLORS.accent };
+  if (streak >= 14) return { label: "Spark 14d", Icon: Sparkles, color: COLORS.accent };
+  if (streak >= 7) return { label: "Starter 7d", Icon: Zap, color: COLORS.accent };
+  if (total >= 10) return { label: "Comeback", Icon: RotateCcw, color: "#E8B93C" };
+  return { label: "Starter 7d", Icon: Zap, color: COLORS.secondary };
+}
+
+function nextTier(streak: number): { daysLeft: number; label: string } | null {
+  const next = TIERS.find((t) => streak < t.days);
+  return next ? { daysLeft: next.days - streak, label: next.label } : null;
+}
+
+function initials(name: string): string {
+  const clean = name.replace("(sample)", "").trim();
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
 export default function LeaderboardScreen() {
   const { state } = useStoredState();
   const streaks = computeStreaks(state.completedDays);
@@ -43,6 +88,9 @@ export default function LeaderboardScreen() {
   const [opponentName, setOpponentName] = useState("");
   const [targetDays, setTargetDays] = useState<3 | 7 | 14>(7);
   const [message, setMessage] = useState("");
+  const [showTiers, setShowTiers] = useState(false);
+  const [cheered, setCheered] = useState<Set<string>>(new Set());
+  const [inviteSent, setInviteSent] = useState(false);
 
   const guestId = state.guestId;
 
@@ -158,38 +206,146 @@ export default function LeaderboardScreen() {
     if (data) setChallenges(data);
   };
 
+  const toggleCheer = (name: string) => {
+    setCheered((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  };
+
+  const onInviteSquad = async () => {
+    const text = `Join my RepUp squad${state.username ? ` — I'm ${state.username}` : ""}! Open the app, onboard with a username, then add me from the Squad tab.`;
+    try {
+      const nav = (
+        globalThis as unknown as {
+          navigator?: {
+            share?: (data: { text: string }) => Promise<void>;
+            clipboard?: { writeText: (text: string) => Promise<void> };
+          };
+        }
+      ).navigator;
+      if (nav?.share) await nav.share({ text });
+      else if (nav?.clipboard) await nav.clipboard.writeText(text);
+      setInviteSent(true);
+    } catch {
+      setInviteSent(false);
+    }
+  };
+
   return (
     <Screen>
-      <Eyebrow>FRIENDS LEADERBOARD</Eyebrow>
-      <Title>Better together</Title>
+      <AppHeader right={<StreakPill days={streaks.current} />} />
+      <View style={styles.titleRow}>
+        <View style={{ flex: 1 }}>
+          <Eyebrow>BETTER TOGETHER</Eyebrow>
+          <Title>Squad Leaderboard</Title>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setShowTiers((v) => !v)}
+          style={styles.tiersPill}
+        >
+          <Medal size={15} color={COLORS.accent} />
+          <Text style={styles.tiersPillText}>Badge{"\n"}Tiers</Text>
+        </Pressable>
+      </View>
       <Body>
         {usingLive
           ? "Live from the server — ranked by current streak. Once you have friends, this shows only you and them."
           : "Ranked by current streak. Showing sample demo friends until the server leaderboard has players."}
       </Body>
 
-      <Card style={styles.heroCard}>
-        <Text style={styles.heroNumber}>#{yourRank}</Text>
-        <View>
-          <Text style={styles.heroTitle}>{state.username ?? "You"}</Text>
-          <Text style={styles.heroSub}>
-            {streaks.current}-day streak · {state.completedDays.length} total days
-          </Text>
-        </View>
-      </Card>
-
-      {rows.map((row, i) => (
-        <Card key={row.name} style={[styles.rowCard, row.you && styles.youCard]}>
-          <Text style={styles.rank}>{i + 1}</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.rowName}>{row.name}</Text>
-            <Text style={styles.rowSub}>{row.total} total days</Text>
-          </View>
-          {i === 0 && <Crown size={18} color={COLORS.accent} />}
-          {i > 0 && i < 3 && <Medal size={18} color={COLORS.secondary} />}
-          <Text style={styles.streakText}>{row.streak} days</Text>
+      {showTiers ? (
+        <Card>
+          <Text style={styles.cardTitle}>Badge tiers</Text>
+          {TIERS.map((tier) => (
+            <View key={tier.label} style={styles.tierRow}>
+              <tier.Icon size={15} color={COLORS.accent} />
+              <Text style={styles.rowName}>
+                {tier.label} {tier.days}d
+              </Text>
+            </View>
+          ))}
+          <Body>Reach a streak length to earn its tier on your squad row.</Body>
         </Card>
-      ))}
+      ) : null}
+
+      {rows.map((row, i) => {
+        const tier = tierFor(row.streak, row.total);
+        const TierIcon = tier.Icon;
+        const next = row.you ? nextTier(row.streak) : null;
+        const highlightAvatar = i === 0 || row.you;
+        const isNudge = !row.you && row.streak <= 1;
+        const acted = cheered.has(row.name);
+        return (
+          <Card key={row.name} style={[styles.squadRow, (i === 0 || row.you) && styles.youCard]}>
+            <Text
+              style={[
+                styles.rank,
+                (i === 0 || row.you) && styles.rankAccent,
+              ]}
+            >
+              {i + 1}
+            </Text>
+            <View style={[styles.avatar, highlightAvatar && styles.avatarAccent]}>
+              <Text style={[styles.avatarText, highlightAvatar && styles.avatarTextAccent]}>
+                {initials(row.name)}
+              </Text>
+            </View>
+            <View style={{ flex: 1, gap: 5 }}>
+              <View style={styles.nameRow}>
+                <Text style={styles.rowName} numberOfLines={1}>
+                  {row.you ? (state.username ?? "You") : row.name.replace(" (sample)", "")}
+                </Text>
+                {row.streak > 0 ? <View style={styles.activeDot} /> : null}
+              </View>
+              <View style={styles.tierPill}>
+                <TierIcon size={11} color={tier.color} />
+                <Text style={[styles.tierPillText, { color: tier.color }]}>{tier.label}</Text>
+              </View>
+            </View>
+            <View style={styles.streakCol}>
+              <Text style={[styles.streakBig, row.you && styles.streakBigYou]}>
+                {row.streak}d
+              </Text>
+              {next ? (
+                <Text style={styles.nextTierText}>
+                  {next.daysLeft}d to {next.label}
+                </Text>
+              ) : null}
+            </View>
+            {!row.you ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => toggleCheer(row.name)}
+                style={[
+                  styles.actionPill,
+                  (i === 0 || acted || isNudge) && styles.actionPillAccent,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.actionPillText,
+                    (i === 0 || acted || isNudge) && styles.actionPillTextAccent,
+                  ]}
+                >
+                  {isNudge && !acted ? "Nudge" : acted ? "Cheered" : "Cheer"}
+                </Text>
+              </Pressable>
+            ) : null}
+          </Card>
+        );
+      })}
+
+      <Pressable accessibilityRole="button" onPress={onInviteSquad} style={styles.inviteButton}>
+        <UserPlus size={18} color="#101800" />
+        <Text style={styles.inviteButtonText}>
+          {inviteSent ? "Invite copied — share it" : "Invite Friend to Squad"}
+        </Text>
+      </Pressable>
+      <Body>Your rank right now: #{yourRank}.</Body>
 
       <Text style={styles.sectionTitle}>Friends</Text>
       {!guestId ? (
@@ -384,4 +540,72 @@ const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   requestRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   requestActions: { flexDirection: "row", gap: 8 },
+  titleRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  tiersPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    backgroundColor: "rgba(255,255,255,0.05)",
+    borderColor: COLORS.border,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    marginTop: 22,
+  },
+  tiersPillText: { color: COLORS.text, fontSize: 12, fontWeight: "700", lineHeight: 15 },
+  tierRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  squadRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  rankAccent: { color: COLORS.accent },
+  avatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: "#151a14",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarAccent: { backgroundColor: COLORS.accent },
+  avatarText: { color: COLORS.text, fontSize: 14, fontWeight: "800" },
+  avatarTextAccent: { color: "#101800" },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  activeDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.accent },
+  tierPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-start",
+    backgroundColor: "rgba(255,255,255,0.04)",
+    borderColor: COLORS.border,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 3,
+    paddingHorizontal: 9,
+  },
+  tierPillText: { fontSize: 10.5, fontWeight: "700" },
+  streakCol: { alignItems: "flex-end", gap: 2 },
+  streakBig: { color: COLORS.text, fontSize: 20, fontWeight: "800" },
+  streakBigYou: { color: COLORS.accent },
+  nextTierText: { color: COLORS.secondary, fontSize: 10.5 },
+  actionPill: {
+    backgroundColor: "#151a14",
+    borderColor: COLORS.border,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  actionPillAccent: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
+  actionPillText: { color: COLORS.secondary, fontSize: 12, fontWeight: "800" },
+  actionPillTextAccent: { color: "#101800" },
+  inviteButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: COLORS.accent,
+    borderRadius: 16,
+    paddingVertical: 17,
+  },
+  inviteButtonText: { color: "#101800", fontSize: 16, fontWeight: "800" },
 });

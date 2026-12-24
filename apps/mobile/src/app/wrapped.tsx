@@ -1,16 +1,21 @@
-import { Share2 } from "lucide-react-native";
-import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
 import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Share2,
+  Sparkles,
+  Upload,
+} from "lucide-react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  AppHeader,
   Body,
   Card,
   COLORS,
-  Eyebrow,
   GhostButton,
-  LimeButton,
   Pill,
   Screen,
-  Title,
 } from "../components/ui";
 import { downloadStoryImage } from "../lib/storyImage";
 import { exerciseById } from "../lib/fitness";
@@ -32,6 +37,7 @@ export default function WrappedScreen() {
   const { state, update } = useStoredState();
   const [shared, setShared] = useState(false);
   const [imageMsg, setImageMsg] = useState("");
+  const [slide, setSlide] = useState(0);
 
   const now = new Date();
   const monthPrefix = todayKey().slice(0, 7);
@@ -76,6 +82,52 @@ export default function WrappedScreen() {
   const bestMonth =
     yearDays > 0 ? MONTHS[monthCounts.indexOf(Math.max(...monthCounts))] : "—";
 
+  const daysInMonthForPct = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const consistencyPct = daysInMonthForPct
+    ? Math.round((monthDays / daysInMonthForPct) * 100)
+    : 0;
+  const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prevPrefix = dateKey(prevDate).slice(0, 7);
+  const prevMonthName = MONTHS[prevDate.getMonth()];
+  const prevDays = state.completedDays.filter((d) => d.startsWith(prevPrefix)).length;
+  const paceDiff = monthDays - prevDays;
+  const paceText =
+    paceDiff > 0
+      ? `beating your ${prevMonthName} pace by ${paceDiff} day${paceDiff === 1 ? "" : "s"}`
+      : paceDiff < 0
+        ? `a little behind your ${prevMonthName} pace — comebacks count too`
+        : `matching your ${prevMonthName} pace`;
+  const exerciseCountMonth = Object.entries(state.completions)
+    .filter(([day]) => day.startsWith(monthPrefix))
+    .reduce((sum, [, ids]) => sum + ids.length, 0);
+
+  const slides = [
+    {
+      eyebrow: "CONSISTENCY SCORE",
+      big: `${monthDays} Days`,
+      body: `You showed up ${consistencyPct}% of ${MONTHS[now.getMonth()]} — ${paceText}.`,
+    },
+    {
+      eyebrow: "ACTIVE MINUTES",
+      big: `${minutesThisMonth} min`,
+      body: `Across ${exerciseCountMonth} exercise${exerciseCountMonth === 1 ? "" : "s"} in ${MONTHS[now.getMonth()]}. Small minutes add up.`,
+    },
+    {
+      eyebrow: "LONGEST STREAK",
+      big: `${streaks.longest} Days`,
+      body: `Your best run so far. Current streak: ${streaks.current} day${streaks.current === 1 ? "" : "s"} and counting.`,
+    },
+    {
+      eyebrow: "BEST DAY",
+      big: bestWeekday === "—" ? "—" : `${bestWeekday}s`,
+      body:
+        bestWeekday === "—"
+          ? "Complete your first workout to find your power day."
+          : `You move most on ${bestWeekday}s. Plan your hardest session there.`,
+    },
+  ];
+  const currentSlide = slides[slide];
+
   const calendarCells: { key: string; day: number; done: boolean; isToday: boolean }[] = [];
   const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -113,11 +165,93 @@ export default function WrappedScreen() {
     }
   };
 
+  const onSaveImage = () =>
+    setImageMsg(
+      downloadStoryImage({
+        monthLabel: MONTHS[now.getMonth()],
+        streakDays: streaks.current,
+        workoutDays: monthDays,
+        activeMinutes: minutesThisMonth,
+        bestWeekday,
+      })
+        ? "Story image downloading — ready for Instagram."
+        : "Image download works in the web app.",
+    );
+
   return (
     <Screen>
-      <Eyebrow>MONTHLY WRAPPED</Eyebrow>
-      <Title>{MONTHS[now.getMonth()]}, wrapped</Title>
-      <Body>Small steps, added up. This is your month at a glance.</Body>
+      <AppHeader
+        right={
+          <Text style={styles.headerRight}>
+            {MONTHS[now.getMonth()].slice(0, 3)} {now.getFullYear()} Wrapped
+          </Text>
+        }
+      />
+
+      <View style={styles.segments}>
+        {slides.map((_, i) => (
+          <View key={i} style={styles.segmentTrack}>
+            {i < slide ? (
+              <View style={[styles.segmentFill, { width: "100%" }]} />
+            ) : i === slide ? (
+              <View style={[styles.segmentFill, { width: "45%" }]} />
+            ) : null}
+          </View>
+        ))}
+      </View>
+
+      <Card style={styles.slideCard}>
+        <View style={styles.slideTopRow}>
+          <View style={styles.slidePill}>
+            <Sparkles size={13} color={COLORS.accent} />
+            <Text style={styles.slidePillText}>{MONTHS[now.getMonth()]} Wrapped</Text>
+          </View>
+          <Text style={styles.slideCounter}>
+            {slide + 1} / {slides.length}
+          </Text>
+        </View>
+
+        <View style={styles.slideMiddle}>
+          <Text style={styles.slideEyebrow}>{currentSlide.eyebrow}</Text>
+          <Text style={styles.slideBig}>{currentSlide.big}</Text>
+          <Text style={styles.slideBody}>{currentSlide.body}</Text>
+        </View>
+
+        <View style={styles.slideFooter}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.slideFootTitle} numberOfLines={1}>
+              Every rep moves you forward
+            </Text>
+            <Text style={styles.slideFootSub}>@repup.club • No-guilt fitness</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setSlide((s) => (s + slides.length - 1) % slides.length)}
+            style={styles.arrowButton}
+          >
+            <ChevronLeft size={18} color={COLORS.text} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setSlide((s) => (s + 1) % slides.length)}
+            style={styles.arrowButton}
+          >
+            <ChevronRight size={18} color={COLORS.text} />
+          </Pressable>
+        </View>
+      </Card>
+
+      <Pressable accessibilityRole="button" onPress={onShare} style={styles.shareButton}>
+        <Upload size={18} color="#101800" />
+        <Text style={styles.shareButtonText}>
+          {shared ? "Shared — nice" : "Share to Instagram Story"}
+        </Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={onSaveImage} style={styles.saveButton}>
+        <Download size={17} color={COLORS.text} />
+        <Text style={styles.saveButtonText}>Save Story Card</Text>
+      </Pressable>
+      {imageMsg ? <Body>{imageMsg}</Body> : null}
 
       <View style={styles.statsRow}>
         <Card style={styles.statCard}>
@@ -163,37 +297,10 @@ export default function WrappedScreen() {
         </View>
       </Card>
 
-      <View style={styles.storyCard}>
-        <Text style={styles.storyEyebrow}>FITNESS APP · {MONTHS[now.getMonth()].toUpperCase()}</Text>
-        <Text style={styles.storyBig}>{streaks.current}-day streak</Text>
-        <Text style={styles.storyLine}>{monthDays} workout days this month</Text>
-        <Text style={styles.storyLine}>{minutesThisMonth} minutes moved</Text>
-        <Text style={styles.storyLine}>Best day: {bestWeekday}s</Text>
-        <Text style={styles.storyFoot}>Every rep moves you forward.</Text>
-      </View>
-
-      <LimeButton title={shared ? "Shared — nice" : "Share my wrapped"} onPress={onShare} />
-      <GhostButton
-        title="Download story image (PNG)"
-        onPress={() =>
-          setImageMsg(
-            downloadStoryImage({
-              monthLabel: MONTHS[now.getMonth()],
-              streakDays: streaks.current,
-              workoutDays: monthDays,
-              activeMinutes: minutesThisMonth,
-              bestWeekday,
-            })
-              ? "Story image downloading — ready for Instagram."
-              : "Image download works in the web app.",
-          )
-        }
-      />
-      {imageMsg ? <Body>{imageMsg}</Body> : null}
       <View style={styles.shareHint}>
         <Share2 size={14} color={COLORS.secondary} />
         <Text style={styles.shareHintText}>
-          Uses your device share sheet, or copies the text on web.
+          Share uses your device share sheet, or copies the text on web.
         </Text>
       </View>
 
@@ -232,6 +339,75 @@ export default function WrappedScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerRight: { color: COLORS.secondary, fontSize: 13, fontWeight: "600" },
+  segments: { flexDirection: "row", gap: 8 },
+  segmentTrack: {
+    flex: 1,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: "#232823",
+    overflow: "hidden",
+  },
+  segmentFill: { height: "100%", backgroundColor: COLORS.accent, borderRadius: 3 },
+  slideCard: { padding: 22, gap: 0 },
+  slideTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  slidePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderColor: COLORS.border,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 7,
+    paddingHorizontal: 13,
+  },
+  slidePillText: { color: COLORS.accent, fontSize: 12.5, fontWeight: "700" },
+  slideCounter: { color: COLORS.secondary, fontSize: 13 },
+  slideMiddle: { gap: 14, marginTop: 64, marginBottom: 72 },
+  slideEyebrow: { color: COLORS.accent, fontSize: 13, fontWeight: "800", letterSpacing: 1.6 },
+  slideBig: { color: COLORS.text, fontSize: 52, fontWeight: "800", lineHeight: 58 },
+  slideBody: { color: COLORS.secondary, fontSize: 19, lineHeight: 28 },
+  slideFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: 16,
+  },
+  slideFootTitle: { color: COLORS.text, fontSize: 15, fontWeight: "800" },
+  slideFootSub: { color: COLORS.secondary, fontSize: 12.5, marginTop: 2 },
+  arrowButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderColor: COLORS.border,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  shareButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 9,
+    backgroundColor: COLORS.accent,
+    borderRadius: 16,
+    paddingVertical: 17,
+  },
+  shareButtonText: { color: "#101800", fontSize: 16, fontWeight: "800" },
+  saveButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 9,
+    backgroundColor: "#151a14",
+    borderColor: COLORS.border,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingVertical: 16,
+  },
+  saveButtonText: { color: COLORS.text, fontSize: 15, fontWeight: "800" },
   statsRow: { flexDirection: "row", gap: 10 },
   statCard: { flex: 1, alignItems: "center" },
   statNumber: { color: COLORS.text, fontSize: 26, fontWeight: "800" },
