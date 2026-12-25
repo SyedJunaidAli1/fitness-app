@@ -30,6 +30,10 @@ import {
   Pill,
   Screen,
 } from "../components/ui";
+import {
+  MilestoneEmblemRing,
+  SlideIllustration,
+} from "../components/WrappedIllustration";
 import { downloadStoryImage } from "../lib/storyImage";
 import { exerciseById } from "../lib/fitness";
 import {
@@ -456,6 +460,26 @@ export default function WrappedScreen() {
               },
             ]}
           >
+            <View style={styles.illustrationWrap}>
+              <Animated.View
+                style={{
+                  transform: [
+                    {
+                      translateY: particleFloat.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, -5],
+                      }),
+                    },
+                  ],
+                }}
+              >
+                <SlideIllustration
+                  slideIndex={slide}
+                  consistencyPct={consistencyPct}
+                  weekdayCounts={weekdayCounts}
+                />
+              </Animated.View>
+            </View>
             <Text style={styles.slideEyebrow}>{currentSlide.eyebrow}</Text>
             <Text
               style={styles.slideBig}
@@ -557,6 +581,7 @@ export default function WrappedScreen() {
               <X size={18} color={COLORS.secondary} />
             </Pressable>
 
+            <MilestoneEmblemRing />
             <View style={styles.modalBadge}>
               <Trophy size={26} color="#101800" />
             </View>
@@ -782,7 +807,13 @@ const styles = StyleSheet.create({
   },
   slidePillText: { color: COLORS.accent, fontSize: 12.5, fontWeight: "700" },
   slideCounter: { color: COLORS.secondary, fontSize: 13 },
-  slideMiddle: { gap: 14, marginTop: 48, marginBottom: 48 },
+  slideMiddle: { gap: 12, marginTop: 26, marginBottom: 30 },
+  illustrationWrap: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 6,
+    marginBottom: 4,
+  },
   recapChip: {
     flexDirection: "row",
     alignItems: "center",
