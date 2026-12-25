@@ -29,6 +29,7 @@
     "start": "expo start",
     "dev": "expo start --web",
     "web": "expo start --web",
+    "build": "cd ../.. && bun run build:shared && cd apps/mobile && bunx expo export --platform web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint"
   }
