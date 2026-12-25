@@ -1,6 +1,6 @@
 import { router, usePathname } from "expo-router";
 import { Gift, House, Sparkles, Users } from "lucide-react-native";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS, CONTENT_MAX_WIDTH } from "./ui";
 
@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
   },
   bar: {
     flexDirection: "row",
-    backgroundColor: COLORS.card,
+    backgroundColor: "rgba(14,20,16,0.82)",
     borderColor: COLORS.border,
     borderWidth: 1,
     borderRadius: 28,
@@ -58,6 +58,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     width: "100%",
     maxWidth: CONTENT_MAX_WIDTH - 36,
+    ...(Platform.OS === "web"
+      ? ({ backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" } as object)
+      : null),
   },
   tab: { flex: 1, alignItems: "center", gap: 4 },
   label: { fontSize: 11, fontWeight: "600", color: COLORS.secondary },
