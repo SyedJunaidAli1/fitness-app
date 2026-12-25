@@ -113,6 +113,7 @@ export default function HomeScreen() {
   const [usernameDraft, setUsernameDraft] = useState("");
   const [showPlan, setShowPlan] = useState(false);
   const [previewBroken, setPreviewBroken] = useState(false);
+  const [comebackMode, setComebackMode] = useState(false);
   const [inviteSent, setInviteSent] = useState(false);
   const [streakBanner, setStreakBanner] = useState<string | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -521,8 +522,41 @@ export default function HomeScreen() {
         />
         <GhostButton
           title={previewBroken ? "Restore streak preview" : "Not today (Preview broken streak)"}
-          onPress={() => setPreviewBroken((v) => !v)}
+          onPress={() => {
+            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+            setPreviewBroken((v) => {
+              const next = !v;
+              if (!next) setComebackMode(false);
+              return next;
+            });
+          }}
         />
+        {previewBroken || (streaks.current === 0 && state.completedDays.length > 0 && !allDone) ? (
+          <View style={styles.comebackCard}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={styles.comebackEyebrow}>EASY COMEBACK</Text>
+              <Text style={styles.comebackTitle}>No guilt — restart in 3 minutes</Text>
+              <Text style={styles.comebackSub}>
+                Your {state.completedDays.length} total day
+                {state.completedDays.length === 1 ? "" : "s"} and longest streak (
+                {streaks.longest}d) are safe. One gentle move counts as showing up.
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                setComebackMode(true);
+                setPreviewBroken(false);
+                pendingScroll.current = true;
+                setShowPlan(true);
+              }}
+              style={styles.comebackPill}
+            >
+              <Text style={styles.comebackPillText}>Start 3-Min Reset</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <View style={styles.freezeRow}>
           <Snowflake size={13} color={COLORS.secondary} />
           <Text style={styles.freezeText}>
@@ -548,10 +582,14 @@ export default function HomeScreen() {
           }}
         >
           <SectionHeader
-            title="Today's workout"
-            right={`${doneCount} of ${plan.length} done`}
+            title={comebackMode ? "3-Min Easy Comeback" : "Today's workout"}
+            right={
+              comebackMode
+                ? "Just 1 gentle move"
+                : `${doneCount} of ${plan.length} done`
+            }
           />
-          {plan.map((exercise) => (
+          {(comebackMode ? [plan[0] ?? EXERCISES[0]] : plan).map((exercise) => (
             <ExerciseCard
               key={exercise.id}
               exercise={exercise}
@@ -559,6 +597,15 @@ export default function HomeScreen() {
               onToggle={() => toggleAndSync(exercise.id)}
             />
           ))}
+          {comebackMode ? (
+            <GhostButton
+              title="Back to full plan"
+              onPress={() => {
+                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                setComebackMode(false);
+              }}
+            />
+          ) : null}
         </View>
       ) : null}
 
@@ -686,6 +733,30 @@ const styles = StyleSheet.create({
   weekDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.secondary },
   freezeRow: { flexDirection: "row", gap: 6, alignItems: "flex-start" },
   freezeText: { color: COLORS.secondary, fontSize: 12, lineHeight: 17, flex: 1 },
+  comebackCard: {
+    backgroundColor: "rgba(183,255,0,0.07)",
+    borderColor: "rgba(183,255,0,0.28)",
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
+    gap: 10,
+  },
+  comebackEyebrow: {
+    color: COLORS.accent,
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 1.4,
+  },
+  comebackTitle: { color: COLORS.text, fontSize: 15, fontWeight: "800" },
+  comebackSub: { color: COLORS.secondary, fontSize: 12.5, lineHeight: 18 },
+  comebackPill: {
+    alignSelf: "flex-start",
+    backgroundColor: COLORS.accent,
+    borderRadius: 999,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  comebackPillText: { color: "#101800", fontSize: 12.5, fontWeight: "800" },
   squadCard: { flexDirection: "row", alignItems: "center", gap: 12 },
   avatars: { flexDirection: "row", alignItems: "center" },
   avatar: {
