@@ -255,13 +255,13 @@ export default function HomeScreen() {
 
   if (!state.prefs) {
     return (
-      <Screen>
+      <Screen style={styles.onboardScreen}>
         <AppHeader />
         <Eyebrow>START IN ONE MINUTE</Eyebrow>
         <Title>Your plan, built around you</Title>
         <Body>Four quick questions. No password, nothing to install.</Body>
 
-        <Card>
+        <Card style={styles.onboardCard}>
           <Text style={styles.label}>1. Pick a username for the leaderboard</Text>
           <TextInput
             value={usernameDraft}
@@ -672,6 +672,8 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  onboardScreen: { gap: 10, paddingBottom: 140 },
+  onboardCard: { padding: 14, gap: 6 },
   label: { color: COLORS.text, fontSize: 15, fontWeight: "800", marginBottom: 8 },
   input: {
     backgroundColor: "rgba(255,255,255,0.05)",

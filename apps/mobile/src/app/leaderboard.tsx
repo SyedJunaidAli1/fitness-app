@@ -639,7 +639,7 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   activeDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.accent },
   rankUpPill: {
-    backgroundColor: "rgba(183,255,0,0.16)",
+    backgroundColor: "#1A2909",
     borderColor: COLORS.accent,
     borderWidth: 1,
     borderRadius: 999,

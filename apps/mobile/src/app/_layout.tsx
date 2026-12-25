@@ -33,7 +33,13 @@ export default function RootLayout() {
       <View style={styles.outer}>
         <View style={styles.phoneFrame}>
           <StatusBar style="light" />
-          <Stack screenOptions={{ headerShown: false }} />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: COLORS.bg },
+              animation: "fade",
+            }}
+          />
           <BottomBar />
         </View>
       </View>
