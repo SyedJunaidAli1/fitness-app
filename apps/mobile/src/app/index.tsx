@@ -62,6 +62,7 @@ import {
 import {
   computeStreaks,
   dateKey,
+  seedDemoActivity,
   todayKey,
   toggleExercise,
   useStoredState,
@@ -324,6 +325,18 @@ export default function HomeScreen() {
               minutes: draft.minutes,
               goal: draft.goal,
             });
+          }}
+        />
+        <GhostButton
+          title="Explore with sample data (demo)"
+          onPress={() => {
+            const demoBase = {
+              ...state,
+              guestId: null,
+              username: "Demo_Mover",
+              prefs: draft,
+            };
+            update(seedDemoActivity(demoBase));
           }}
         />
         <Body>All exercises use no equipment, so your living room is enough.</Body>
