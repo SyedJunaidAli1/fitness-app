@@ -1,9 +1,10 @@
 # AI notes
 
 ## Tools used
-- OpenCode coding agent (this build), including the Expo agent CLI
-  (`bunx @expo/agent-cli`) for SDK 58 docs, package installation at
-  SDK-matched versions, typecheck and lint.
+- OpenCode coding agent (initial build) and Antigravity coding agent (UI/UX
+  refinements, animations, Wrapped modal, typography/glow, and docs refresh),
+  including the Expo agent CLI (`bunx @expo/agent-cli`) for SDK 58 docs,
+  package installation at SDK-matched versions, typecheck and lint.
 - The `ask-first` skill (installed from github.com/pingarnab/simple-skills)
   for resolving material decisions before acting: confidence policy
   (risk-based), Neon handling (placeholder env first, live URL added later),
@@ -20,16 +21,26 @@
    API keys, real personal data, or medical claims in the submission.
 3. User follow-ups: streaks that break on a miss, achievements, coupons,
    monthly wrapped, Instagram-story sharing, friends leaderboard with badges,
-   exercise panel with live links, mobile format; then "start doing stuff and
-   make sure to make commits".
+   exercise panel with live links, mobile format; Quick Exercises reference
+   alignment; smooth streak/leaderboard/reward interactions; personalized
+   Wrapped Milestone Recap Dialog with proud-moment dialogues; Manrope font &
+   ambient `#101A10` top glow; Easy Comeback 3-min reset; and one-tap sample
+   demo preview.
 
 ## Decisions delegated to the AI (reviewed in commits)
 - Reframed hard streak-breaks as freeze-covered, never-erase progress to
   satisfy the no-guilt brief while keeping streak motivation.
 - Labelled demo friends/rewards/sample activity instead of simulating real
   people or real coupon codes.
-- StyleSheet styling (spec allows it) instead of NativeWind to keep the
-  SDK 58 setup robust; Lucide icons via the Expo agent installer.
+- Used built-in React Native `Animated` + `LayoutAnimation` (chosen via
+  `ask-first`) for Wrapped particles, slide transitions, and the Milestone
+  Recap Dialog instead of adding GIF or Lottie dependencies that could bloat
+  the bundle or break offline.
+- Kept existing shared `EXERCISE_IDS` intact when restyling Quick Exercises to
+  match the UI reference so backend activity sync stays Zod-valid.
+- Rendered the `#101A10` top ambient glow with the already-installed
+  `react-native-svg` (`RadialGradient`) and loaded `Manrope` on web via Google
+  Fonts stylesheet so the design tokens match cleanly with zero new packages.
 
 ## Bugs found by the AI during verification (and fixed)
 - Latest TypeScript (7.x) removed options this toolchain needs and broke
@@ -39,6 +50,9 @@
   export bundles — fixed by excluding `dist` in the mobile tsconfig.
 - React Compiler lint flagged one-time localStorage hydration in an effect —
   kept the effect with a targeted, commented lint suppression.
+- Caught and moved a newly added streak-celebration `useEffect` above early
+  returns in `apps/mobile/src/app/index.tsx` so React hooks always execute
+  in the same order.
 - Expo's package installer failed its config-plugin auto-add step after
   installing correct versions — added the `expo-router` plugin in `app.json`
   directly.
