@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import {
   Animated,
   Easing,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,9 +14,15 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
 /** Max width of the content column (phones get full width, web/tablet is centered). */
 export const CONTENT_MAX_WIDTH = 520;
+
+export const FONT_FAMILY = Platform.select({
+  web: "Manrope, system-ui, -apple-system, sans-serif",
+  default: undefined,
+});
 
 export const COLORS = {
   bg: "#050706",
@@ -39,21 +46,35 @@ export function Screen({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <ScrollView
-      ref={scrollRef}
-      style={styles.screen}
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingTop: insets.top + 14,
-          paddingBottom: 116 + insets.bottom,
-        },
-        style,
-      ]}
-      showsVerticalScrollIndicator={false}
-    >
-      {children}
-    </ScrollView>
+    <View style={styles.screen}>
+      <View pointerEvents="none" style={styles.glowWrap}>
+        <Svg width="100%" height="100%" preserveAspectRatio="none">
+          <Defs>
+            <RadialGradient id="topGlow" cx="50%" cy="0%" r="72%" fx="50%" fy="0%">
+              <Stop offset="0%" stopColor="#192B15" stopOpacity="0.92" />
+              <Stop offset="48%" stopColor={COLORS.glow} stopOpacity="0.52" />
+              <Stop offset="100%" stopColor={COLORS.bg} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#topGlow)" />
+        </Svg>
+      </View>
+      <ScrollView
+        ref={scrollRef}
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: insets.top + 14,
+            paddingBottom: 116 + insets.bottom,
+          },
+          style,
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {children}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -240,6 +261,14 @@ export function Body({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
+  glowWrap: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 320,
+  },
+  scroll: { flex: 1, backgroundColor: "transparent" },
   content: {
     width: "100%",
     maxWidth: CONTENT_MAX_WIDTH,
@@ -262,7 +291,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   limeButtonDisabled: { opacity: 0.45 },
-  limeButtonText: { color: "#101800", fontSize: 16, fontWeight: "800" },
+  limeButtonText: { color: "#101800", fontSize: 16, fontWeight: "800", fontFamily: FONT_FAMILY },
   ghostButton: {
     backgroundColor: "rgba(255,255,255,0.04)",
     borderColor: COLORS.border,
@@ -271,7 +300,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: "center",
   },
-  ghostButtonText: { color: COLORS.text, fontSize: 15, fontWeight: "700" },
+  ghostButtonText: { color: COLORS.text, fontSize: 15, fontWeight: "700", fontFamily: FONT_FAMILY },
   pill: {
     backgroundColor: "rgba(255,255,255,0.05)",
     borderColor: COLORS.border,
@@ -281,7 +310,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   pillSelected: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
-  pillText: { color: COLORS.secondary, fontSize: 13, fontWeight: "700" },
+  pillText: { color: COLORS.secondary, fontSize: 13, fontWeight: "700", fontFamily: FONT_FAMILY },
   pillTextSelected: { color: "#101800" },
   headerRow: {
     flexDirection: "row",
@@ -298,7 +327,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  wordmark: { color: COLORS.text, fontSize: 22, fontWeight: "800" },
+  wordmark: { color: COLORS.text, fontSize: 22, fontWeight: "800", fontFamily: FONT_FAMILY },
   streakPill: {
     flexDirection: "row",
     alignItems: "center",
@@ -310,15 +339,15 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 12,
   },
-  streakPillText: { color: COLORS.accent, fontSize: 13, fontWeight: "800" },
+  streakPillText: { color: COLORS.accent, fontSize: 13, fontWeight: "800", fontFamily: FONT_FAMILY },
   sectionRow: {
     flexDirection: "row",
     alignItems: "baseline",
     justifyContent: "space-between",
     marginTop: 6,
   },
-  sectionTitle: { color: COLORS.text, fontSize: 20, fontWeight: "800" },
-  sectionRight: { color: COLORS.secondary, fontSize: 12 },
+  sectionTitle: { color: COLORS.text, fontSize: 20, fontWeight: "800", fontFamily: FONT_FAMILY },
+  sectionRight: { color: COLORS.secondary, fontSize: 12, fontFamily: FONT_FAMILY },
   track: {
     height: 8,
     borderRadius: 999,
@@ -331,7 +360,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
     letterSpacing: 1.6,
+    fontFamily: FONT_FAMILY,
   },
-  title: { color: COLORS.text, fontSize: 34, fontWeight: "800", lineHeight: 40 },
-  body: { color: COLORS.secondary, fontSize: 15, lineHeight: 22 },
+  title: { color: COLORS.text, fontSize: 34, fontWeight: "800", lineHeight: 40, fontFamily: FONT_FAMILY },
+  body: { color: COLORS.secondary, fontSize: 15, lineHeight: 22, fontFamily: FONT_FAMILY },
 });
