@@ -1,4 +1,4 @@
-# One-page note — Fitness App prototype
+# One-page note — RepUp (Fitness App) prototype
 
 ## User
 A fitness beginner (the 20-year-old in the brief) who starts motivated, misses
@@ -10,16 +10,23 @@ Starting is easy; staying consistent is hard. Generic plans ignore the
 person's level, time and equipment, and strict streak-to-zero mechanics punish
 exactly the people who need a comeback path.
 
-## What was built (mobile web, no login, no install)
+## What was built (Expo: Android via Expo Go + web, no login, no install)
 - **4-step onboarding** (username, level, minutes/day, goal) → a personal daily
   plan; no password, just a guest profile. Includes a one-tap **"Explore with
   sample data (demo)"** button so first-time reviewers can immediately try a
   6-day streak, rewards, leaderboard, and Wrapped.
 - **Four-tab app (Today, Squad, Rewards, Wrapped):** Today holds the streak
-  card, squad strip, today's flow and Quick Exercises — short bodyweight
-  exercises (no equipment), each with a live YouTube tutorial link, tinted icon
-  cards, and one-tap logging. Completing the day's plan completes the day with
-  a celebratory spring animation and banner.
+  card (Monday-first week strip, longest streak, total days, monthly freeze
+  status), a squad strip ("N of M on a streak") with a one-tap **Invite**
+  button (device share sheet / clipboard), today's flow and **Quick
+  Exercises** — all bodyweight moves as tinted icon cards with a short
+  subtitle; tap a row to log it (lime check badge appears), or tap the lime
+  circle to open a live YouTube tutorial. Completing the day's plan completes
+  the day with a celebratory spring animation and banner.
+- **In-app streak reminders:** pick a reminder time (18:00 / 20:00 / 21:00) in
+  Wrapped; if today's workout is still open after that time, Today shows a
+  **"Streak at risk"** banner. Stored on-device — these are in-app banners, not
+  OS push notifications.
 - **Streaks, no-guilt rules & Easy Comeback:** progress is never erased, one
   freeze per month covers a single missed day, and previewing or returning from
   a missed day reveals an **Easy Comeback** card with a **3-Min Reset** flow
@@ -33,14 +40,26 @@ exactly the people who need a comeback path.
   Labelled sample friends are only a fallback when the API is unreachable.
 - **Challenges:** 3/7/14-day consistency duels against a friend, with
   progress counted server-side from completed workout days.
-- **Points, levels & rewards:** exercises and completed days earn animated XP
-  progress toward demo rewards (no real coupon codes — placeholders only), with
-  smooth unlock/claim spring animations and banners.
-- **Monthly Wrapped:** workout days, active minutes, longest streak, best
-  weekday and month, a calendar heatmap, year-to-date stats, animated story
-  slides with floating ambient particles, a personalized **Milestone Recap
-  Dialog** with rotating proud-moment affirmations, device share-sheet sharing,
-  and a downloadable story PNG.
+- **Points, levels & rewards:** 10 pts per logged exercise + 25 pts per
+  completed day, a new level every 200 pts with an animated progress bar, and
+  **Streak Coupons** that unlock at streak thresholds (no real coupon codes —
+  placeholders only). Claiming shows "Placeholder claimed", persists per
+  device, and fires smooth unlock/claim spring animations and banners; a
+  two-column achievements grid (First Step → Week Warrior → Consistent Pro → …)
+  lives here too.
+- **Monthly Wrapped:** a 4-slide segmented story card with custom SVG
+  illustrations, prev/next arrows and a slide counter — workout days and
+  consistency %, month-over-month pace ("beating last month by N days"),
+  active minutes, longest streak, best weekday and best month, plus the
+  onboarding goal. Also a calendar with weekday headers and a workout/today
+  legend, year-to-date stats, an animated **Milestone Recap Dialog** with
+  rotating proud-moment affirmations, device share-sheet/copy sharing, a
+  downloadable RepUp story PNG, reminder settings, and demo/reset controls.
+- **Demo & reset controls:** sample 6-day activity can be loaded from
+  onboarding or Wrapped; Today's **"Demo: Preview missed day"** button
+  simulates a miss so the freeze and Easy Comeback states can be reviewed
+  without waiting. Wrapped offers **"Reset demo & start fresh"** / **"Reset
+  local data"**, returning the app to onboarding. All sample data is labelled.
 - **Backend:** Next.js API (`/api/guests`, `/api/activity`, `/api/friends`,
   `/api/challenges`, `/api/leaderboard`, `/api/health`) with Zod validation,
   Drizzle + Neon PostgreSQL, server-side streak computation, and a shared
@@ -49,8 +68,10 @@ exactly the people who need a comeback path.
 
 ## Main decisions (and why)
 1. **Local-first state** (localStorage) because the brief requires the app to
-   open with no login/installation and no real people's data; guest-backend
-   sync is the planned next step, not a silent assumption.
+   open with no login/installation and no real people's data. A guest profile
+   syncs to the backend when reachable (and restores activity on a new device);
+   when the API is offline the app keeps working locally with clearly labelled
+   sample data, and server sync never blocks the UI.
 2. **Demo data is labelled demo** (friends, rewards, seeded activity) instead
    of fake-real data, keeping the "no real personal data / no fake coupons"
    constraints honest.
@@ -68,13 +89,6 @@ exactly the people who need a comeback path.
    keeps motion crisp at 60fps across streak completions, leaderboard shifts,
    reward unlocks, and the Wrapped Milestone Recap Dialog with zero extra
    dependencies or broken offline assets.
-
-## Next improvements
-Real push notifications (reminders are in-app banners for now); native
-iOS/Android store build via EAS (Android bundle compiles; no APK/AAB yet);
-public deployment (local-only by choice for this submission);
-post-workout reflection (mood/energy) for personal insights. Coupons remain
-placeholders by design — no real codes are issued.
 
 ## Exercise video credit
 "Tutorials" buttons link to YouTube search results for form guidance
