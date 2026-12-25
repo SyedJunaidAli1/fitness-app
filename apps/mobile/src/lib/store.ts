@@ -19,7 +19,7 @@ export interface StoredState {
   claimedCoupons: string[];
 }
 
-const EMPTY: StoredState = {
+export const EMPTY_STATE: StoredState = {
   guestId: null,
   username: null,
   prefs: null,
@@ -164,7 +164,7 @@ function runOfLast(
 
 /** Load + persist the local prototype state (localStorage on web). */
 export function useStoredState() {
-  const [state, setState] = useState<StoredState>(EMPTY);
+  const [state, setState] = useState<StoredState>(EMPTY_STATE);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -172,7 +172,7 @@ export function useStoredState() {
       const s = storage();
       const raw = s ? s.getItem(KEY) : null;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from localStorage is the intended external-system sync
-      if (raw) setState({ ...EMPTY, ...(JSON.parse(raw) as StoredState) });
+      if (raw) setState({ ...EMPTY_STATE, ...(JSON.parse(raw) as StoredState) });
     } catch {
       // Storage unavailable (e.g. SSR/export) — keep the empty state.
     }

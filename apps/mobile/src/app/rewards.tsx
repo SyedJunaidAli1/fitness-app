@@ -1,5 +1,6 @@
 import {
   CalendarCheck,
+  Check,
   Coffee,
   Crown,
   Flag,
@@ -244,7 +245,15 @@ export default function RewardsScreen() {
                     onPress={() => onClaim(coupon.id, coupon.title)}
                     style={[styles.claimButton, isClaimed && styles.claimButtonDone]}
                   >
-                    <Text style={styles.claimButtonText}>
+                    {isClaimed ? (
+                      <Check size={16} color={COLORS.accent} strokeWidth={2.8} />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.claimButtonText,
+                        isClaimed && styles.claimButtonTextDone,
+                      ]}
+                    >
                       {isClaimed ? "Placeholder claimed" : coupon.claimLabel}
                     </Text>
                   </Pressable>
@@ -350,14 +359,22 @@ const styles = StyleSheet.create({
   unlockedPillText: { color: "#101800", fontSize: 11, fontWeight: "800" },
   unlockedCard: { borderColor: COLORS.accent },
   claimButton: {
+    flexDirection: "row",
+    gap: 8,
     backgroundColor: COLORS.accent,
     borderRadius: 14,
     paddingVertical: 15,
     alignItems: "center",
+    justifyContent: "center",
     marginTop: 6,
   },
-  claimButtonDone: { opacity: 0.5 },
+  claimButtonDone: {
+    backgroundColor: "rgba(183,255,0,0.08)",
+    borderColor: "rgba(183,255,0,0.32)",
+    borderWidth: 1,
+  },
   claimButtonText: { color: "#101800", fontSize: 15, fontWeight: "800" },
+  claimButtonTextDone: { color: COLORS.accent },
   placeholderNote: { color: COLORS.secondary, fontSize: 12, lineHeight: 17 },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 12 },
   gridItem: { width: "47.5%" },

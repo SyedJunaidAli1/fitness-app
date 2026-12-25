@@ -535,7 +535,7 @@ export default function HomeScreen() {
           onPress={onStartFlow}
         />
         <GhostButton
-          title={previewBroken ? "Restore streak preview" : "Not today (Preview broken streak)"}
+          title={previewBroken ? "Restore streak preview" : "Demo: Preview missed day"}
           onPress={() => {
             LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
             setPreviewBroken((v) => {

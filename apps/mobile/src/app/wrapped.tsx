@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import {
   ChevronLeft,
   ChevronRight,
@@ -34,6 +35,7 @@ import { exerciseById } from "../lib/fitness";
 import {
   computeStreaks,
   dateKey,
+  EMPTY_STATE,
   seedDemoActivity,
   todayKey,
   useStoredState,
@@ -728,6 +730,13 @@ export default function WrappedScreen() {
       {state.demoSeeded ? (
         <Body>Sample activity loaded — those lime squares are demo data.</Body>
       ) : null}
+      <GhostButton
+        title={state.demoSeeded ? "Reset demo & start fresh" : "Reset local data"}
+        onPress={() => {
+          update(EMPTY_STATE);
+          router.replace("/");
+        }}
+      />
     </Screen>
   );
 }
