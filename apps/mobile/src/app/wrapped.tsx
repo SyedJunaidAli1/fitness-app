@@ -24,6 +24,7 @@ import {
   Body,
   Card,
   COLORS,
+  FONT_FAMILY,
   GhostButton,
   Pill,
   Screen,
@@ -788,7 +789,7 @@ const styles = StyleSheet.create({
   },
   recapChipText: { color: COLORS.accent, fontSize: 12, fontWeight: "700" },
   slideEyebrow: { color: COLORS.accent, fontSize: 13, fontWeight: "800", letterSpacing: 1.6 },
-  slideBig: { color: COLORS.text, fontSize: 52, fontWeight: "800", lineHeight: 58 },
+  slideBig: { color: COLORS.text, fontSize: 52, fontWeight: "800", lineHeight: 58, fontFamily: FONT_FAMILY },
   slideBody: { color: COLORS.secondary, fontSize: 19, lineHeight: 28 },
   slideFooter: {
     flexDirection: "row",
@@ -928,7 +929,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   modalTitle: { color: COLORS.secondary, fontSize: 15, fontWeight: "700" },
-  modalPersona: { color: COLORS.text, fontSize: 26, fontWeight: "800", textAlign: "center" },
+  modalPersona: { color: COLORS.text, fontSize: 26, fontWeight: "800", textAlign: "center", fontFamily: FONT_FAMILY },
   modalTagline: {
     color: COLORS.secondary,
     fontSize: 14,

@@ -28,6 +28,7 @@ import {
   Card,
   COLORS,
   Eyebrow,
+  FONT_FAMILY,
   GhostButton,
   LimeButton,
   Pill,
@@ -660,7 +661,7 @@ const styles = StyleSheet.create({
   },
   tierPillText: { fontSize: 10.5, fontWeight: "700" },
   streakCol: { alignItems: "flex-end", gap: 2 },
-  streakBig: { color: COLORS.text, fontSize: 19, fontWeight: "800" },
+  streakBig: { color: COLORS.text, fontSize: 19, fontWeight: "800", fontFamily: FONT_FAMILY },
   streakBigYou: { color: COLORS.accent },
   nextTierText: { color: COLORS.secondary, fontSize: 10.5 },
   actionPill: {

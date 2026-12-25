@@ -31,6 +31,7 @@ import {
   Card,
   COLORS,
   Eyebrow,
+  FONT_FAMILY,
   ProgressBar,
   Screen,
   SectionHeader,
@@ -302,7 +303,7 @@ export default function RewardsScreen() {
 const styles = StyleSheet.create({
   heroCard: { flexDirection: "row", alignItems: "center", gap: 16 },
   pointsBlock: { flexDirection: "row", alignItems: "center", gap: 10 },
-  pointsNumber: { color: COLORS.text, fontSize: 30, fontWeight: "800" },
+  pointsNumber: { color: COLORS.text, fontSize: 30, fontWeight: "800", fontFamily: FONT_FAMILY },
   pointsLabel: { color: COLORS.secondary, fontSize: 12, fontWeight: "700" },
   divider: { width: 1, alignSelf: "stretch", backgroundColor: COLORS.border },
   levelRow: { flexDirection: "row", alignItems: "center", gap: 6 },

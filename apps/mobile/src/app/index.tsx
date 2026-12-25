@@ -36,6 +36,7 @@ import {
   Card,
   COLORS,
   Eyebrow,
+  FONT_FAMILY,
   GhostButton,
   LimeButton,
   Pill,
@@ -687,8 +688,8 @@ const styles = StyleSheet.create({
   streakCard: { gap: 14 },
   streakTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
   currentLabel: { color: COLORS.secondary, fontSize: 13, fontWeight: "600" },
-  streakNumber: { color: COLORS.text, fontSize: 40, fontWeight: "800", marginTop: 4 },
-  streakDaysWord: { color: COLORS.secondary, fontSize: 20, fontWeight: "600" },
+  streakNumber: { color: COLORS.text, fontSize: 40, fontWeight: "800", marginTop: 4, fontFamily: FONT_FAMILY },
+  streakDaysWord: { color: COLORS.secondary, fontSize: 20, fontWeight: "600", fontFamily: FONT_FAMILY },
   streakSub: { color: COLORS.secondary, fontSize: 14, marginTop: 2 },
   flameBox: {
     width: 50,
@@ -826,7 +827,7 @@ const styles = StyleSheet.create({
   },
   quickTextCol: { flex: 1, justifyContent: "center" },
   quickNameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  quickName: { color: COLORS.text, fontSize: 16, fontWeight: "800", flexShrink: 1 },
+  quickName: { color: COLORS.text, fontSize: 16, fontWeight: "800", flexShrink: 1, fontFamily: FONT_FAMILY },
   doneBadge: {
     width: 17,
     height: 17,
